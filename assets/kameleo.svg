@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128">
+  <defs>
+    <linearGradient id="kameleoBg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#10B981"/>
+      <stop offset="100%" stop-color="#0284C7"/>
+    </linearGradient>
+    <linearGradient id="accentGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FFFFFF"/>
+      <stop offset="100%" stop-color="#E0F2FE"/>
+    </linearGradient>
+  </defs>
+  <rect x="8" y="8" width="112" height="112" rx="28" fill="url(#kameleoBg)"/>
+  <path d="M 88 46 C 78 30, 44 28, 32 54 C 22 76, 38 100, 62 98 C 78 96, 86 82, 76 70 C 68 60, 52 64, 52 76 C 52 83, 59 86, 64 82" fill="none" stroke="url(#accentGrad)" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M 76 42 L 104 48 C 108 49, 108 55, 103 57 L 84 62 C 76 64, 70 56, 72 48 Z" fill="#FFFFFF"/>
+  <circle cx="88" cy="50" r="4" fill="#0284C7"/>
+  <circle cx="89.5" cy="48.5" r="1.3" fill="#FFFFFF"/>
+  <path d="M 96 68 L 106 68 L 101 76 Z" fill="#A7F3D0" opacity="0.9"/>
+</svg>

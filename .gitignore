@@ -1,0 +1,54 @@
+# Binaries, libraries, PE resources & archives
+*.exe
+*.dll
+*.so
+*.dylib
+*.syso
+*.zip
+*.7z
+*.tar.gz
+*.msi
+
+# Build outputs & bundled binaries
+dist/
+Output/
+build/
+bin/ffmpeg.exe
+bin/ffprobe.exe
+
+# Go build/test artifacts
+*.test
+*.out
+coverage.txt
+go.work
+go.work.sum
+
+# Logs & temporary files
+*.log
+*.log.*
+*.tmp
+*.bak
+*.swp
+*~
+
+# OS metadata junk
+.DS_Store
+.AppleDouble
+.LSOverride
+Thumbs.db
+Thumbs.db:encryptable
+ehthumbs.db
+ehthumbs_vista.db
+Desktop.ini
+
+# IDE & Editor configurations
+.idea/
+.vscode/
+.vs/
+.fleet/
+.cursor/
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.sw?
