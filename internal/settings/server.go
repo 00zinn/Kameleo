@@ -14,10 +14,14 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"syscall"
 	"time"
+	"unicode/utf16"
+	"unsafe"
 
 	"golang.org/x/sys/windows/registry"
 
@@ -35,7 +39,54 @@ var (
 	activeBaseURL   string
 	activeToken     string
 	batchWindowOpen bool
+	dialogMu        sync.Mutex
+	activeDialogs   atomic.Int32
+
+	modUser32                = syscall.NewLazyDLL("user32.dll")
+	procGetForegroundWindow  = modUser32.NewProc("GetForegroundWindow")
+	modComdlg32              = syscall.NewLazyDLL("comdlg32.dll")
+	procGetOpenFileNameW     = modComdlg32.NewProc("GetOpenFileNameW")
+	procCommDlgExtendedError = modComdlg32.NewProc("CommDlgExtendedError")
+	modOle32                 = syscall.NewLazyDLL("ole32.dll")
+	procCoInitializeEx       = modOle32.NewProc("CoInitializeEx")
+	procCoUninitialize       = modOle32.NewProc("CoUninitialize")
 )
+
+const (
+	ofnNoChangeDir      = 0x00000008
+	ofnAllowMultiSelect = 0x00000200
+	ofnPathMustExist    = 0x00000800
+	ofnFileMustExist    = 0x00001000
+	ofnExplorer         = 0x00080000
+
+	coinitApartmentThreaded = 0x2
+)
+
+type openFileNameW struct {
+	lStructSize       uint32
+	hwndOwner         uintptr
+	hInstance         uintptr
+	lpstrFilter       *uint16
+	lpstrCustomFilter *uint16
+	nMaxCustFilter    uint32
+	nFilterIndex      uint32
+	lpstrFile         *uint16
+	nMaxFile          uint32
+	lpstrFileTitle    *uint16
+	nMaxFileTitle     uint32
+	lpstrInitialDir   *uint16
+	lpstrTitle        *uint16
+	flags             uint32
+	nFileOffset       uint16
+	nFileExtension    uint16
+	lpstrDefExt       *uint16
+	lCustData         uintptr
+	lpfnHook          uintptr
+	lpTemplateName    *uint16
+	pvReserved        uintptr
+	dwReserved        uint32
+	flagsEx           uint32
+}
 
 type stateResponse struct {
 	Edition   string           `json:"edition"`
@@ -210,7 +261,10 @@ func openLocalUI(exePath, routePath string, isBatch bool, width, height int, onA
 		if r.Method != http.MethodPost || !checkAuth(w, r) {
 			return
 		}
+		activeDialogs.Add(1)
 		folder := pickWindowsFolderDialog()
+		activeDialogs.Add(-1)
+		touchActivity()
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		_ = json.NewEncoder(w).Encode(map[string]string{"folder": folder})
 	})
@@ -312,7 +366,10 @@ func openLocalUI(exePath, routePath string, isBatch bool, width, height int, onA
 		if r.Method != http.MethodPost || !checkAuth(w, r) {
 			return
 		}
+		activeDialogs.Add(1)
 		picked := pickWindowsMultiFilesDialog()
+		activeDialogs.Add(-1)
+		touchActivity()
 		if len(picked) > 0 {
 			bs.AddFiles(picked, false)
 		}
@@ -466,7 +523,7 @@ func openLocalUI(exePath, routePath string, isBatch bool, width, height int, onA
 			case <-doneCh:
 				return
 			case <-ticker.C:
-				if bs.IsRunning() {
+				if bs.IsRunning() || activeDialogs.Load() > 0 {
 					touchActivity()
 					continue
 				}
@@ -534,14 +591,33 @@ func findMSEdge() string {
 }
 
 func pickWindowsFolderDialog() string {
+	if !dialogMu.TryLock() {
+		return ""
+	}
+	defer dialogMu.Unlock()
+
 	ps := `
 Add-Type -AssemblyName System.Windows.Forms
-$dlg = New-Object System.Windows.Forms.FolderBrowserDialog
-$dlg.Description = 'Chọn thư mục lưu tệp đầu ra của Kameleo'
-$dlg.ShowNewFolderButton = $true
-if ($dlg.ShowDialog() -eq [System.Windows.Forms.DialogResult]::OK) {
-    [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
-    Write-Output $dlg.SelectedPath
+Add-Type -AssemblyName System.Drawing
+$form = New-Object System.Windows.Forms.Form
+$form.TopMost = $true
+$form.ShowInTaskbar = $false
+$form.FormBorderStyle = [System.Windows.Forms.FormBorderStyle]::None
+$form.StartPosition = [System.Windows.Forms.FormStartPosition]::CenterScreen
+$form.Size = New-Object System.Drawing.Size(1, 1)
+$form.Opacity = 0
+try {
+    $form.Show()
+    $form.Activate()
+    $dlg = New-Object System.Windows.Forms.FolderBrowserDialog
+    $dlg.Description = 'Chọn thư mục lưu tệp đầu ra của Kameleo'
+    $dlg.ShowNewFolderButton = $true
+    if ($dlg.ShowDialog($form) -eq [System.Windows.Forms.DialogResult]::OK) {
+        [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
+        Write-Output $dlg.SelectedPath
+    }
+} finally {
+    $form.Dispose()
 }
 `
 	var stdout bytes.Buffer
@@ -553,17 +629,108 @@ if ($dlg.ShowDialog() -eq [System.Windows.Forms.DialogResult]::OK) {
 }
 
 func pickWindowsMultiFilesDialog() []string {
+	if !dialogMu.TryLock() {
+		return nil
+	}
+	defer dialogMu.Unlock()
+
+	runtime.LockOSThread()
+	defer runtime.UnlockOSThread()
+
+	hr, _, _ := procCoInitializeEx.Call(0, coinitApartmentThreaded)
+	if hr == 0 || hr == 1 {
+		defer procCoUninitialize.Call()
+	}
+
+	hwndOwner, _, _ := procGetForegroundWindow.Call()
+	if hwndOwner == 0 {
+		return pickWindowsMultiFilesPowerShell()
+	}
+
+	filterUTF16 := utf16.Encode([]rune("Tất cả tệp (*.*)\x00*.*\x00\x00"))
+	titleUTF16, err := syscall.UTF16PtrFromString("Chọn các tệp cần chuyển đổi hàng loạt — Kameleo")
+	if err != nil {
+		return pickWindowsMultiFilesPowerShell()
+	}
+
+	fileBuf := make([]uint16, 65536)
+	var ofn openFileNameW
+	ofn.lStructSize = uint32(unsafe.Sizeof(ofn))
+	ofn.hwndOwner = hwndOwner
+	ofn.lpstrFilter = &filterUTF16[0]
+	ofn.nFilterIndex = 1
+	ofn.lpstrFile = &fileBuf[0]
+	ofn.nMaxFile = uint32(len(fileBuf))
+	ofn.lpstrTitle = titleUTF16
+	ofn.flags = ofnExplorer | ofnAllowMultiSelect | ofnFileMustExist | ofnPathMustExist | ofnNoChangeDir
+
+	ret, _, _ := procGetOpenFileNameW.Call(uintptr(unsafe.Pointer(&ofn)))
+	runtime.KeepAlive(&ofn)
+	runtime.KeepAlive(fileBuf)
+	runtime.KeepAlive(filterUTF16)
+	runtime.KeepAlive(titleUTF16)
+
+	if ret == 0 {
+		extErr, _, _ := procCommDlgExtendedError.Call()
+		if extErr != 0 {
+			return pickWindowsMultiFilesPowerShell()
+		}
+		return nil
+	}
+	return parseOpenFileNameBuffer(fileBuf)
+}
+
+func parseOpenFileNameBuffer(buf []uint16) []string {
+	var parts []string
+	start := 0
+	for start < len(buf) && buf[start] != 0 {
+		end := start
+		for end < len(buf) && buf[end] != 0 {
+			end++
+		}
+		parts = append(parts, string(utf16.Decode(buf[start:end])))
+		start = end + 1
+	}
+	if len(parts) == 0 {
+		return nil
+	}
+	if len(parts) == 1 {
+		return []string{parts[0]}
+	}
+	dir := parts[0]
+	out := make([]string, 0, len(parts)-1)
+	for _, name := range parts[1:] {
+		out = append(out, filepath.Join(dir, name))
+	}
+	return out
+}
+
+func pickWindowsMultiFilesPowerShell() []string {
 	ps := `
 Add-Type -AssemblyName System.Windows.Forms
-$dlg = New-Object System.Windows.Forms.OpenFileDialog
-$dlg.Title = 'Chọn các tệp cần chuyển đổi hàng loạt — Kameleo'
-$dlg.Multiselect = $true
-$dlg.Filter = 'Tất cả tệp (*.*)|*.*'
-if ($dlg.ShowDialog() -eq [System.Windows.Forms.DialogResult]::OK) {
-    [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
-    foreach ($f in $dlg.FileNames) {
-        Write-Output $f
+Add-Type -AssemblyName System.Drawing
+$form = New-Object System.Windows.Forms.Form
+$form.TopMost = $true
+$form.ShowInTaskbar = $false
+$form.FormBorderStyle = [System.Windows.Forms.FormBorderStyle]::None
+$form.StartPosition = [System.Windows.Forms.FormStartPosition]::CenterScreen
+$form.Size = New-Object System.Drawing.Size(1, 1)
+$form.Opacity = 0
+try {
+    $form.Show()
+    $form.Activate()
+    $dlg = New-Object System.Windows.Forms.OpenFileDialog
+    $dlg.Title = 'Chọn các tệp cần chuyển đổi hàng loạt — Kameleo'
+    $dlg.Multiselect = $true
+    $dlg.Filter = 'Tất cả tệp (*.*)|*.*'
+    if ($dlg.ShowDialog($form) -eq [System.Windows.Forms.DialogResult]::OK) {
+        [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
+        foreach ($f in $dlg.FileNames) {
+            Write-Output $f
+        }
     }
+} finally {
+    $form.Dispose()
 }
 `
 	var stdout bytes.Buffer
