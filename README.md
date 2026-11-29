@@ -34,6 +34,16 @@ Từ **1 mã nguồn duy nhất**, Kameleo phát hành **2 phiên bản** phù h
 | **Phụ đề phim** | — | `.srt`, `.vtt`, `.ass`, `.ssa`, `.sub` ➔ đổi qua lại & *Lọc lấy lời thoại `.txt`* |
 | **AI Nhận diện giọng nói (`whisper.cpp` Offline)** | — | **Có sẵn** (tự tải model ở lần dùng đầu tiên):<br>• `Tạo phụ đề có mốc thời gian (SRT)` (`--to srt`)<br>• `Ghi chép toàn bộ lời thoại (TXT)` (`--to txt`, văn bản liền mạch chuẩn UTF-8)<br>• Đổi model `Base / Small Q5 / Turbo Q5` ngay trên System Tray |
 | **Cài đặt sâu & Custom Presets** | **Có đầy đủ** (Web UI nhúng sẵn mở qua `msedge --app`, chỉnh CRF/Bitrate/Chất lượng ảnh & tự tạo nút Preset riêng trên Menu chuột phải) | **Có đầy đủ** (Mở khóa toàn bộ định dạng chuyên sâu AVIF, MKV, WebM, Opus, M4R... trong trình tạo Preset) |
+| **Chuyển đổi hàng loạt đa định dạng (`Batch Convert UI`)** | **Có đầy đủ** (Chọn cùng lúc nhiều tệp khác đuôi ➔ chọn nhanh theo nhóm, kéo thả thêm tệp & theo dõi thanh tiến trình thời gian thực) | **Có đầy đủ** (Hỗ trợ đầy đủ hơn 100 định dạng ảnh RAW/PSD, Video/Audio, PDF, Tài liệu & Phụ đề trên cùng 1 danh sách) |
+
+---
+
+## Chuyển đổi hàng loạt đa định dạng (Mixed-Format Batch Convert UI)
+
+Khi bạn bôi đen cùng lúc nhiều tệp **khác đuôi định dạng** trong Windows Explorer (ví dụ vừa có `.mp4`, vừa có `.png`, `.pdf`, `.docx`), chỉ cần nhấp chuột phải ➔ chọn **"Chuyển đổi hàng loạt với Kameleo..."** (hoặc mở từ System Tray):
+- **IPC Debounce thông minh:** Kameleo Tray tự động gom toàn bộ tệp được chọn và mở cửa sổ **Batch Convert Web UI** chuẩn Dark/Light mode.
+- **Chọn nhanh theo nhóm & Kéo thả:** Hỗ trợ thanh áp dụng nhanh trên đầu (*"Tất cả Video → MP4"*, *"Tất cả Hình ảnh → WebP"*...), kéo thả thêm tệp mới hoặc xóa bớt từng dòng trước khi chạy.
+- **Tiến trình thời gian thực (SSE):** Đẩy danh sách vào Worker Pool đa luồng và cập nhật trực tiếp trạng thái từng dòng (*Đang chờ ➔ Đang xử lý ➔ Thành công / Lỗi*) kèm nút **"Mở thư mục kết quả"**.
 
 ---
 

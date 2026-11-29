@@ -4,6 +4,7 @@ import (
 	"flag"
 	"os"
 	"path/filepath"
+	"strings"
 
 	"kameleo/assets"
 	"kameleo/internal/batch"
@@ -20,10 +21,20 @@ var Edition = "lite"
 func main() {
 	formats.SetActiveEdition(Edition)
 
+	// Allow bare `--batch-ui` without argument as well as `--batch-ui "file"`
+	args := os.Args[1:]
+	if len(args) > 0 {
+		last := strings.ToLower(args[len(args)-1])
+		if last == "--batch-ui" || last == "-batch-ui" {
+			os.Args = append(os.Args, "")
+		}
+	}
+
 	var (
 		inputFlag      string
 		toFlag         string
 		presetFlag     string
+		batchUIFlag    string
 		trayFlag       bool
 		settingsFlag   bool
 		registerMenu   bool
@@ -34,6 +45,7 @@ func main() {
 	flag.StringVar(&inputFlag, "input", "", "Đường dẫn tệp đầu vào cần chuyển đổi")
 	flag.StringVar(&toFlag, "to", "", "Định dạng đích hoặc mã tác vụ nhanh")
 	flag.StringVar(&presetFlag, "preset", "", "Tên Preset tùy chỉnh do người dùng thiết lập")
+	flag.StringVar(&batchUIFlag, "batch-ui", "\x00", "Thêm tệp vào giao diện Chuyển đổi hàng loạt trên System Tray")
 	flag.BoolVar(&trayFlag, "tray", false, "Chạy ở chế độ khay hệ thống (System Tray)")
 	flag.BoolVar(&settingsFlag, "settings", false, "Mở cửa sổ Cài đặt & Tùy chỉnh Preset")
 	flag.BoolVar(&registerMenu, "register-menu", false, "Đăng ký Menu ngữ cảnh chuột phải Windows theo phiên bản Lite/Pro")
@@ -69,6 +81,12 @@ func main() {
 			os.Exit(1)
 		}
 		logger.Info("Đã gỡ sạch 100%% Menu ngữ cảnh chuột phải Kameleo")
+		return
+	}
+
+	// Mixed-format Batch Convert UI (`Kameleo.exe --batch-ui "%1"`)
+	if batchUIFlag != "\x00" {
+		_ = tray.SendBatchFileToTray(exePath, batchUIFlag)
 		return
 	}
 

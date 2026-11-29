@@ -59,6 +59,13 @@ Root: HKCU; Subkey: "Software\Classes\AppUserModelId\Kameleo.Converter"; ValueTy
 Root: HKCU; Subkey: "Software\Classes\AppUserModelId\Kameleo.Converter"; ValueType: string; ValueName: "IconUri"; ValueData: "{app}\assets\kameleo.png"
 Root: HKCU; Subkey: "Software\Classes\AppUserModelId\Kameleo.Converter"; ValueType: string; ValueName: "IconBackgroundColor"; ValueData: "FF10B981"
 
+; --- Mixed-Format Multi-File Selection Context Menu (*\shell\KameleoBatch) ---
+Root: HKCU; Subkey: "Software\Classes\*\shell\KameleoBatch"; ValueType: string; ValueName: "MUIVerb"; ValueData: "Chuyển đổi hàng loạt với Kameleo..."; Flags: deletekey uninsdeletekey
+Root: HKCU; Subkey: "Software\Classes\*\shell\KameleoBatch"; ValueType: string; ValueName: "Icon"; ValueData: """{app}\{#MyAppExeName}"",0"
+Root: HKCU; Subkey: "Software\Classes\*\shell\KameleoBatch"; ValueType: string; ValueName: "MultiSelectModel"; ValueData: "Player"
+Root: HKCU; Subkey: "Software\Classes\*\shell\KameleoBatch\command"; ValueType: string; ValueName: ""; ValueData: """{app}\{#MyAppExeName}"" --batch-ui ""%1"""
+
+
 ; --- Auto-generated Context Menu for Kameleo Pro (103 extensions) ---
 ; Extension .png (image)
 Root: HKCU; Subkey: "Software\Classes\SystemFileAssociations\.png\shell\Kameleo"; ValueType: string; ValueName: "MUIVerb"; ValueData: "Kameleo — Chuyển đổi"; Flags: deletekey uninsdeletekey

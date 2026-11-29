@@ -112,6 +112,13 @@ Root: HKCU; Subkey: "Software\Classes\AppUserModelId\Kameleo.Converter"; ValueTy
 Root: HKCU; Subkey: "Software\Classes\AppUserModelId\Kameleo.Converter"; ValueType: string; ValueName: "IconUri"; ValueData: "{app}\assets\kameleo.png"
 Root: HKCU; Subkey: "Software\Classes\AppUserModelId\Kameleo.Converter"; ValueType: string; ValueName: "IconBackgroundColor"; ValueData: "FF10B981"
 
+; --- Mixed-Format Multi-File Selection Context Menu (*\shell\KameleoBatch) ---
+Root: HKCU; Subkey: "Software\Classes\*\shell\KameleoBatch"; ValueType: string; ValueName: "MUIVerb"; ValueData: "Chuyển đổi hàng loạt với Kameleo..."; Flags: deletekey uninsdeletekey
+Root: HKCU; Subkey: "Software\Classes\*\shell\KameleoBatch"; ValueType: string; ValueName: "Icon"; ValueData: """{app}\{#MyAppExeName}"",0"
+Root: HKCU; Subkey: "Software\Classes\*\shell\KameleoBatch"; ValueType: string; ValueName: "MultiSelectModel"; ValueData: "Player"
+Root: HKCU; Subkey: "Software\Classes\*\shell\KameleoBatch\command"; ValueType: string; ValueName: ""; ValueData: """{app}\{#MyAppExeName}"" --batch-ui ""%1"""
+
+
 `)
 
 	// Clean any extensions belonging to the other edition (e.g. downgrading Pro -> Lite)

@@ -105,6 +105,15 @@ func onReady(exePath, iconPngPath string) {
 
 	var mAutoStart *systray.MenuItem
 
+	mBatchUI := systray.AddMenuItem("Chuyển đổi hàng loạt...", "Mở cửa sổ kéo thả & chuyển đổi nhiều tệp khác định dạng cùng lúc")
+	mBatchUI.Click(func() {
+		go func() {
+			_ = settings.OpenBatch(exePath, func() {
+				trimMemoryWorkingSet()
+			}, false)
+		}()
+	})
+
 	mSettings := systray.AddMenuItem("Cài đặt & Tùy chỉnh...", "Mở giao diện tùy chỉnh chất lượng mặc định & tạo Preset Menu chuột phải")
 	mSettings.Click(func() {
 		go func() {
@@ -200,6 +209,7 @@ func onReady(exePath, iconPngPath string) {
 	})
 
 	logger.Info("%s System Tray đã sẵn sàng.", editionTitle)
+	startTrayIPCServer(exePath)
 
 	go func() {
 		time.Sleep(500 * time.Millisecond)

@@ -1,0 +1,1783 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Kameleo // Control & Batch Telemetry</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist+Mono:wght@400;500;600&family=Inter:wght@400;500;600&display=swap" media="print" onload="this.media='all'">
+<style>
+  :root {
+    --bg: #000000;
+    --panel: #0a0a0a;
+    --border: rgba(255, 255, 255, 0.145);
+    --blue: #52a8ff;
+    --green: #62c073;
+    --fg: #ededed;
+    --white: #ffffff;
+    --muted: #999999;
+    --chip-bg: #1f1f1f;
+    --font-sans: 'Inter Display', 'Inter', -apple-system, 'Segoe UI', system-ui, sans-serif;
+    --font-mono: 'Geist Mono', 'JetBrains Mono', 'Cascadia Mono', Consolas, monospace;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    background: var(--bg);
+    color: var(--fg);
+    font-family: var(--font-sans);
+    font-size: 13px;
+    line-height: 1.45;
+    -webkit-font-smoothing: antialiased;
+    min-height: 100vh;
+    user-select: none;
+  }
+
+  ::-webkit-scrollbar { width: 6px; height: 6px; }
+  ::-webkit-scrollbar-track { background: #000000; }
+  ::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.18); }
+  ::-webkit-scrollbar-thumb:hover { background: var(--muted); }
+
+  /* --- STRICT COMPONENT PRIMITIVES --- */
+  .mono { font-family: var(--font-mono); }
+
+  .btn-square {
+    border-radius: 0px !important;
+    background: #ffffff;
+    color: #121212;
+    border: 1px solid #ffffff;
+    padding: 8px 12px;
+    font-family: var(--font-mono);
+    font-size: 12px;
+    font-weight: 500;
+    letter-spacing: -0.2px;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    white-space: nowrap;
+    transition: opacity 0.12s;
+  }
+  .btn-square:hover:not(:disabled) { opacity: 0.88; }
+  .btn-square:disabled { opacity: 0.35; cursor: not-allowed; }
+
+  .btn-outline {
+    border-radius: 0px !important;
+    background: #0a0a0a;
+    color: var(--fg);
+    border: 1px solid var(--border);
+    padding: 8px 12px;
+    font-family: var(--font-mono);
+    font-size: 12px;
+    font-weight: 400;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    white-space: nowrap;
+    transition: border-color 0.12s, color 0.12s;
+  }
+  .btn-outline:hover:not(:disabled) { border-color: var(--white); color: var(--white); }
+  .btn-outline:disabled { opacity: 0.35; cursor: not-allowed; }
+
+  .v-chip {
+    border-radius: 100px;
+    background: var(--chip-bg);
+    padding: 4px 10px;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-family: var(--font-mono);
+    font-size: 12px;
+    line-height: 1;
+    text-transform: uppercase;
+    color: var(--muted);
+    white-space: nowrap;
+  }
+  .v-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    flex-shrink: 0;
+    background: var(--muted);
+  }
+  .v-dot.pass { background: var(--green); }
+  .v-dot.run { background: var(--blue); box-shadow: 0 0 8px var(--blue); }
+  .v-dot.warn { background: var(--muted); }
+  .v-dot.fail { background: var(--fg); }
+
+  /* Timeline Progress Bar (Strict Spec: 100% x 6px transparent container, absolute 2px inner bar) */
+  .tl-track {
+    position: relative;
+    width: 100%;
+    height: 6px;
+    background: transparent;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+  }
+  .tl-bar {
+    position: absolute;
+    top: 0;
+    height: 100%;
+    border-radius: 2px;
+    background: rgba(255, 255, 255, 0.18);
+    transition: left 0.12s linear, width 0.12s linear, background-color 0.15s ease;
+  }
+  .tl-bar.active, tr:hover .tl-bar, tr.focused .tl-bar {
+    background: var(--blue);
+  }
+
+  /* --- TOP NAVIGATION HEADER --- */
+  header.topbar {
+    position: sticky;
+    top: 0;
+    z-index: 40;
+    height: 56px;
+    background: var(--bg);
+    border-bottom: 1px solid var(--border);
+    padding: 0 20px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+  }
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .brand svg { width: 24px; height: 24px; flex-shrink: 0; }
+  .brand-name {
+    font-family: var(--font-sans);
+    font-size: 20px;
+    font-weight: 500;
+    letter-spacing: -1px;
+    color: var(--white);
+  }
+
+  nav.nav-tabs {
+    display: flex;
+    align-items: center;
+    height: 100%;
+    gap: 4px;
+  }
+  .nav-tab {
+    height: 100%;
+    background: transparent;
+    border: none;
+    border-bottom: 2px solid transparent;
+    color: var(--muted);
+    font-family: var(--font-mono);
+    font-size: 12px;
+    text-transform: uppercase;
+    padding: 0 14px;
+    cursor: pointer;
+    transition: color 0.12s, border-color 0.12s;
+  }
+  .nav-tab:hover { color: var(--fg); }
+  .nav-tab.active {
+    color: var(--white);
+    border-bottom-color: var(--blue);
+  }
+
+  .header-right {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .mobile-menu-toggle { display: none; }
+
+  /* Full-screen Mobile/Compact Menu Overlay */
+  .mobile-nav-overlay {
+    position: fixed;
+    inset: 56px 0 0 0;
+    background: var(--bg);
+    z-index: 50;
+    display: none;
+    flex-direction: column;
+    padding: 24px;
+    border-top: 1px solid var(--border);
+  }
+  .mobile-nav-overlay.open { display: flex; }
+  .mobile-nav-item {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-bottom: none;
+    color: var(--fg);
+    padding: 18px 20px;
+    font-family: var(--font-mono);
+    font-size: 14px;
+    text-align: left;
+    text-transform: uppercase;
+    cursor: pointer;
+  }
+  .mobile-nav-item:last-child { border-bottom: 1px solid var(--border); }
+  .mobile-nav-item.active { color: var(--blue); border-left: 3px solid var(--blue); }
+
+  @media (max-width: 820px) {
+    nav.nav-tabs { display: none; }
+    .mobile-menu-toggle { display: inline-flex; }
+  }
+
+  /* --- MAIN SHELL --- */
+  .screen { display: none; }
+  .screen.active { display: block; }
+
+  .container {
+    max-width: 1440px;
+    margin: 0 auto;
+    padding: 20px;
+  }
+
+  /* --- METRICS GRID (4 CONNECTED COLUMNS) --- */
+  .metrics-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    border: 1px solid var(--border);
+    background: var(--panel);
+    margin-bottom: 16px;
+  }
+  .metric-cell {
+    padding: 20px 22px;
+    border-right: 1px solid var(--border);
+  }
+  .metric-cell:last-child { border-right: none; }
+  .metric-val-row {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+  }
+  .metric-num {
+    font-family: var(--font-sans);
+    font-size: 56px;
+    font-weight: 500;
+    letter-spacing: -3.36px;
+    line-height: 1;
+    color: var(--white);
+  }
+  .metric-unit {
+    font-family: var(--font-mono);
+    font-size: 12px;
+    color: var(--muted);
+    text-transform: uppercase;
+  }
+  .metric-label {
+    font-family: var(--font-mono);
+    font-size: 12px;
+    color: var(--muted);
+    margin-top: 10px;
+    text-transform: uppercase;
+  }
+  @media (max-width: 900px) {
+    .metrics-grid { grid-template-columns: repeat(2, 1fr); }
+    .metric-cell:nth-child(2) { border-right: none; }
+    .metric-cell:nth-child(1), .metric-cell:nth-child(2) { border-bottom: 1px solid var(--border); }
+  }
+
+  /* --- SCREEN 1: BATCH CONVERT SPLIT VIEW --- */
+  .split-frame {
+    display: grid;
+    grid-template-columns: 240px 1fr;
+    border: 1px solid var(--border);
+    background: var(--panel);
+    min-height: 490px;
+  }
+  @media (max-width: 860px) {
+    .split-frame { grid-template-columns: 1fr; }
+  }
+  .sidebar {
+    border-right: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    background: #050505;
+  }
+  .side-sec {
+    padding: 12px 14px;
+    border-bottom: 1px solid var(--border);
+  }
+  .side-heading {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 0.4px;
+    margin-bottom: 8px;
+  }
+  .filter-pills {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+  .filter-btn {
+    border-radius: 0px;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    color: var(--muted);
+    font-family: var(--font-mono);
+    font-size: 11px;
+    padding: 4px 7px;
+    cursor: pointer;
+  }
+  .filter-btn.active {
+    color: var(--white);
+    border-color: var(--blue);
+  }
+
+  .group-apply-row {
+    margin-top: 8px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .group-apply-item {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .group-apply-item label {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    color: var(--muted);
+  }
+
+  .span-stream-list {
+    flex: 1;
+    overflow-y: auto;
+    max-height: 420px;
+  }
+  .span-nav-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 14px;
+    border-bottom: 1px solid rgba(255,255,255,0.06);
+    font-family: var(--font-mono);
+    font-size: 11.5px;
+    color: var(--muted);
+    cursor: pointer;
+  }
+  .span-nav-item:hover, .span-nav-item.active {
+    background: #121212;
+    color: var(--white);
+  }
+  .span-nav-id { color: var(--fg); }
+  .span-nav-name {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  /* Event Stream Table */
+  .stream-pane {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+  }
+  .stream-header {
+    padding: 10px 16px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 10px;
+    background: #050505;
+  }
+  .trace-meta {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+    font-family: var(--font-mono);
+    font-size: 12px;
+  }
+  .trace-id-label { color: var(--muted); }
+  .trace-id-val { color: var(--white); }
+
+  .table-wrap { flex: 1; overflow-x: auto; }
+  table.event-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-family: var(--font-mono);
+    font-size: 12px;
+  }
+  .event-table thead th {
+    text-align: left;
+    padding: 9px 14px;
+    color: var(--muted);
+    font-weight: 500;
+    font-size: 11px;
+    text-transform: uppercase;
+    border-bottom: 1px solid var(--border);
+    background: #070707;
+    white-space: nowrap;
+  }
+  .event-table tbody tr {
+    border-bottom: 1px solid var(--border);
+    transition: background 0.1s;
+  }
+  .event-table tbody tr:hover, .event-table tbody tr.focused {
+    background: #111111;
+  }
+  .event-table td {
+    padding: 10px 14px;
+    vertical-align: middle;
+  }
+  .span-code { color: var(--muted); font-size: 11px; margin-right: 6px; }
+  .f-title { color: var(--white); word-break: break-all; }
+  .f-meta { color: var(--muted); font-size: 11px; margin-top: 3px; }
+  .f-out { color: var(--green); font-size: 11px; margin-top: 3px; }
+  .f-err { color: var(--fg); font-size: 11px; margin-top: 3px; border-left: 2px solid var(--fg); padding-left: 6px; }
+
+  .empty-dropzone {
+    margin: 28px;
+    padding: 64px 20px;
+    border: 1px dashed var(--border);
+    text-align: center;
+    cursor: pointer;
+    font-family: var(--font-mono);
+  }
+  .empty-dropzone:hover { border-color: var(--blue); }
+  .empty-dropzone h3 {
+    font-family: var(--font-sans);
+    font-weight: 500;
+    font-size: 18px;
+    letter-spacing: -0.6px;
+    color: var(--white);
+    margin-bottom: 8px;
+  }
+  .empty-dropzone p { color: var(--muted); font-size: 12px; }
+
+  /* Form Controls (Strict 0px Dark Tech) */
+  select, input[type="text"], input[type="number"] {
+    border-radius: 0px !important;
+    background: #000000;
+    color: var(--fg);
+    border: 1px solid var(--border);
+    padding: 6px 9px;
+    font-family: var(--font-mono);
+    font-size: 12px;
+    outline: none;
+    width: 100%;
+  }
+  select:focus, input[type="text"]:focus, input[type="number"]:focus {
+    border-color: var(--blue);
+  }
+  input[type="range"] {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 100%;
+    height: 4px;
+    background: rgba(255,255,255,0.16);
+    outline: none;
+  }
+  input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    width: 12px;
+    height: 12px;
+    border-radius: 0px;
+    background: var(--white);
+    border: 1px solid #000;
+    cursor: pointer;
+  }
+  input[type="range"]:focus::-webkit-slider-thumb { background: var(--blue); }
+
+  /* Brutalist Toggle Switch */
+  .b-toggle {
+    position: relative;
+    display: inline-flex;
+    width: 40px;
+    height: 20px;
+    cursor: pointer;
+    flex-shrink: 0;
+  }
+  .b-toggle input { opacity: 0; width: 0; height: 0; }
+  .b-track {
+    position: absolute; inset: 0;
+    background: #000000;
+    border: 1px solid var(--border);
+    transition: 0.14s;
+  }
+  .b-track::before {
+    content: "";
+    position: absolute;
+    width: 12px; height: 12px;
+    left: 3px; top: 3px;
+    background: var(--muted);
+    transition: 0.14s;
+  }
+  .b-toggle input:checked + .b-track { border-color: var(--blue); }
+  .b-toggle input:checked + .b-track::before {
+    transform: translateX(20px);
+    background: var(--blue);
+  }
+
+  .icon-act {
+    background: transparent;
+    border: 1px solid transparent;
+    color: var(--muted);
+    font-family: var(--font-mono);
+    font-size: 12px;
+    padding: 3px 6px;
+    cursor: pointer;
+  }
+  .icon-act:hover:not(:disabled) {
+    border-color: var(--border);
+    color: var(--white);
+  }
+
+  /* --- SCREEN 2: GENERAL SETTINGS (3-COLUMN BENTO GRID) --- */
+  .bento-3 {
+    display: grid;
+    grid-template-columns: 1fr 1fr 1.05fr;
+    border: 1px solid var(--border);
+    background: var(--panel);
+  }
+  @media (max-width: 1024px) {
+    .bento-3 { grid-template-columns: 1fr; }
+  }
+  .bento-col {
+    border-right: 1px solid var(--border);
+    padding: 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+  .bento-col:last-child { border-right: none; }
+  .sec-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding-bottom: 12px;
+    border-bottom: 1px solid var(--border);
+  }
+  .sec-title {
+    font-family: var(--font-sans);
+    font-size: 16px;
+    font-weight: 500;
+    letter-spacing: -0.5px;
+    color: var(--white);
+  }
+  .sec-index {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    color: var(--muted);
+  }
+
+  .field-block {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding-bottom: 14px;
+    border-bottom: 1px solid rgba(255,255,255,0.07);
+  }
+  .field-block:last-child { border-bottom: none; padding-bottom: 0; }
+  .field-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+  }
+  .field-name { font-size: 13px; color: var(--fg); font-weight: 500; }
+  .field-val { font-family: var(--font-mono); font-size: 12px; color: var(--blue); }
+  .field-hint { font-family: var(--font-mono); font-size: 11px; color: var(--muted); }
+
+  /* Card 3: Code-Diff Preview */
+  .diff-viewer {
+    background: #000000;
+    border: 1px solid var(--border);
+    font-family: var(--font-mono);
+    font-size: 11.5px;
+    line-height: 1.6;
+    overflow: auto;
+    max-height: 520px;
+    padding: 10px 0;
+  }
+  .diff-line {
+    display: flex;
+    padding: 0 12px;
+    border-left: 3px solid transparent;
+    white-space: pre;
+  }
+  .diff-line.added {
+    border-left-color: var(--green);
+    background: rgba(98, 192, 115, 0.08);
+    color: var(--white);
+  }
+  .diff-line.modified {
+    border-left-color: var(--blue);
+    background: rgba(82, 168, 255, 0.08);
+    color: var(--white);
+  }
+  .diff-ln {
+    width: 28px;
+    color: var(--muted);
+    opacity: 0.55;
+    flex-shrink: 0;
+    user-select: none;
+  }
+  .diff-sig {
+    width: 16px;
+    flex-shrink: 0;
+    color: var(--muted);
+  }
+  .diff-line.added .diff-sig { color: var(--green); }
+  .diff-line.modified .diff-sig { color: var(--blue); }
+
+  /* --- SCREEN 3: CUSTOM PRESETS + CONTEXT MENU SIMULATOR --- */
+  .presets-grid {
+    display: grid;
+    grid-template-columns: 1.25fr 0.95fr;
+    border: 1px solid var(--border);
+    background: var(--panel);
+  }
+  @media (max-width: 960px) {
+    .presets-grid { grid-template-columns: 1fr; }
+  }
+  .preset-form-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+  }
+  .preset-form-grid .full { grid-column: 1 / -1; }
+  .preset-row-card {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 12px 14px;
+    background: #000000;
+    border: 1px solid var(--border);
+    margin-bottom: 8px;
+  }
+  .ctx-mock {
+    background: #000000;
+    border: 1px solid var(--border);
+    padding: 6px 0;
+    font-family: var(--font-mono);
+    font-size: 12px;
+    max-width: 360px;
+  }
+  .ctx-item {
+    padding: 7px 14px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    color: var(--muted);
+  }
+  .ctx-item.custom {
+    color: var(--white);
+    border-left: 2px solid var(--green);
+    background: rgba(98, 192, 115, 0.07);
+  }
+  .ctx-item.draft {
+    color: var(--blue);
+    border-left: 2px solid var(--blue);
+    background: rgba(82, 168, 255, 0.09);
+  }
+  .ctx-sep {
+    height: 1px;
+    background: var(--border);
+    margin: 5px 0;
+  }
+
+  /* Drag Overlay & Toast Notice */
+  .drag-mask {
+    position: fixed; inset: 12px; z-index: 80;
+    background: rgba(0, 0, 0, 0.86);
+    border: 1px dashed var(--blue);
+    display: none; align-items: center; justify-content: center;
+    pointer-events: none;
+    font-family: var(--font-mono);
+    font-size: 14px;
+    color: var(--blue);
+  }
+  .drag-mask.active { display: flex; }
+
+  .status-bar {
+    position: fixed;
+    bottom: 16px;
+    right: 20px;
+    z-index: 70;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    padding: 8px 14px;
+    display: none;
+    align-items: center;
+    gap: 8px;
+  }
+  .status-bar.show { display: inline-flex; }
+</style>
+</head>
+<body>
+
+<div class="drag-mask" id="dragMask">[ DROP FILES TO APPEND TO BATCH STREAM ]</div>
+
+<header class="topbar">
+  <div class="brand">
+    <!-- Monochrome Brutalist Kameleo Chameleon SVG (#FFFFFF on #000000) -->
+    <svg viewBox="0 0 128 128" aria-label="Kameleo">
+      <rect x="6" y="6" width="116" height="116" fill="#0a0a0a" stroke="rgba(255,255,255,0.28)" stroke-width="6"/>
+      <path d="M 88 46 C 78 30, 44 28, 32 54 C 22 76, 38 100, 62 98 C 78 96, 86 82, 76 70 C 68 60, 52 64, 52 76 C 52 83, 59 86, 64 82" fill="none" stroke="#FFFFFF" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="M 76 42 L 104 48 C 108 49, 108 55, 103 57 L 84 62 C 76 64, 70 56, 72 48 Z" fill="#FFFFFF"/>
+      <circle cx="88" cy="50" r="4" fill="#000000"/>
+      <path d="M 96 68 L 106 68 L 101 76 Z" fill="#999999"/>
+    </svg>
+    <span class="brand-name">Kameleo</span>
+    <span class="v-chip"><span class="v-dot pass"></span><span id="editionChipText">LITE</span></span>
+  </div>
+
+  <nav class="nav-tabs">
+    <button class="nav-tab active" data-tab="batch" type="button">Batch Convert</button>
+    <button class="nav-tab" data-tab="settings" type="button">Cài đặt chung</button>
+    <button class="nav-tab" data-tab="presets" type="button">Custom Presets (<span id="navPresetCount">0</span>)</button>
+  </nav>
+
+  <div class="header-right">
+    <button class="btn-outline mobile-menu-toggle" id="mobileMenuBtn" type="button">MENU ☰</button>
+    <!-- Batch Header Actions -->
+    <div id="batchHeaderActions" style="display:flex; gap:8px;">
+      <button class="btn-outline" id="hdrAddFilesBtn" type="button">+ THÊM TỆP</button>
+      <button class="btn-outline" id="hdrOpenDirBtn" type="button" style="display:none;">MỞ THƯ MỤC ↗</button>
+      <button class="btn-square" id="hdrStartBatchBtn" type="button">Bắt đầu chuyển đổi ↗</button>
+    </div>
+    <!-- Settings / Presets Header Actions -->
+    <div id="configHeaderActions" style="display:none; gap:8px;">
+      <button class="btn-outline" id="hdrResetBtn" type="button">KHÔI PHỤC</button>
+      <button class="btn-square" id="hdrSaveConfigBtn" type="button">Lưu & Áp dụng ↗</button>
+    </div>
+  </div>
+</header>
+
+<div class="mobile-nav-overlay" id="mobileNavOverlay">
+  <button class="mobile-nav-item active" data-tab="batch" type="button">01 // Batch Convert</button>
+  <button class="mobile-nav-item" data-tab="settings" type="button">02 // Cài đặt chung</button>
+  <button class="mobile-nav-item" data-tab="presets" type="button">03 // Custom Presets</button>
+</div>
+
+<!-- ==================== SCREEN 1: BATCH CONVERT ==================== -->
+<section id="screen-batch" class="screen active">
+  <div class="container">
+    <div class="metrics-grid">
+      <div class="metric-cell">
+        <div class="metric-val-row">
+          <span class="metric-num" id="mTotalFiles">0</span>
+          <span class="metric-unit">files</span>
+        </div>
+        <div class="metric-label">Tổng số tệp hàng đợi</div>
+      </div>
+      <div class="metric-cell">
+        <div class="metric-val-row">
+          <span class="metric-num" id="mWorkers">0</span>
+          <span class="metric-unit" id="mWorkerUnit">/ 4 threads</span>
+        </div>
+        <div class="metric-label">Đang xử lý • Worker Pool</div>
+      </div>
+      <div class="metric-cell">
+        <div class="metric-val-row">
+          <span class="metric-num" id="mCompleted">0</span>
+          <span class="metric-unit" id="mFailUnit">pass</span>
+        </div>
+        <div class="metric-label">Đã hoàn thành</div>
+      </div>
+      <div class="metric-cell">
+        <div class="metric-val-row">
+          <span class="metric-num" id="mElapsed">0</span>
+          <span class="metric-unit" id="mElapsedUnit">ms</span>
+        </div>
+        <div class="metric-label">Thời gian xử lý thực</div>
+      </div>
+    </div>
+
+    <div class="split-frame">
+      <!-- Left Sidebar (240px) -->
+      <aside class="sidebar">
+        <div class="side-sec">
+          <div class="side-heading">Bộ lọc nhóm tệp</div>
+          <div class="filter-pills" id="groupFilterPills">
+            <button class="filter-btn active" data-filter="all" type="button">ALL</button>
+          </div>
+        </div>
+
+        <div class="side-sec" id="quickGroupSec" style="display:none;">
+          <div class="side-heading">Áp dụng nhanh cả nhóm</div>
+          <div class="group-apply-row" id="quickGroupSelects"></div>
+        </div>
+
+        <div class="side-sec" style="border-bottom:none; padding-bottom:6px;">
+          <div class="side-heading">Span Stream (<span id="sidebarSpanCount">0</span>)</div>
+        </div>
+        <div class="span-stream-list" id="spanSidebarList"></div>
+      </aside>
+
+      <!-- Right Event Stream Table -->
+      <div class="stream-pane">
+        <div class="stream-header">
+          <div class="trace-meta">
+            <span class="trace-id-label">TRACE_ID:</span>
+            <span class="trace-id-val" id="traceIdText">trc_idle</span>
+            <span class="v-chip"><span class="v-dot pass"></span><span id="chipPass">0 PASS</span></span>
+            <span class="v-chip"><span class="v-dot run"></span><span id="chipRun">0 RUNNING</span></span>
+            <span class="v-chip"><span class="v-dot warn"></span><span id="chipQueue">0 QUEUED</span></span>
+            <span class="v-chip" id="chipFailWrap" style="display:none;"><span class="v-dot fail"></span><span id="chipFail">0 FAIL</span></span>
+          </div>
+          <div style="display:flex; gap:6px;">
+            <button class="btn-outline" id="clearBatchBtn" type="button" style="padding:5px 10px;">CLEAR</button>
+          </div>
+        </div>
+
+        <div class="table-wrap" id="batchTableContainer"></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ==================== SCREEN 2: GENERAL SETTINGS (BENTO 3-COL) ==================== -->
+<section id="screen-settings" class="screen">
+  <div class="container">
+    <div class="bento-3">
+      <!-- Card 1: Video / Audio / Image -->
+      <div class="bento-col">
+        <div class="sec-header">
+          <span class="sec-title">Thông số Media & Ảnh</span>
+          <span class="sec-index">01 // ENGINE</span>
+        </div>
+
+        <div class="field-block">
+          <div class="field-top">
+            <span class="field-name">Chất lượng nén Video (CRF)</span>
+            <span class="field-val" id="lblVideoCRF">CRF 26</span>
+          </div>
+          <input type="range" id="cfgVideoCRF" min="18" max="32" step="1" value="26">
+          <div class="field-hint">18 = RẤT NÉT • 26 = MẶC ĐỊNH • 32 = SIÊU NHẸ</div>
+        </div>
+
+        <div class="field-block">
+          <div class="field-top">
+            <span class="field-name">Độ phân giải Video tối đa</span>
+          </div>
+          <select id="cfgVideoMaxRes">
+            <option value="original">ORIGINAL // GIỮ NGUYÊN GỐC</option>
+            <option value="1080">1080P // FULL HD MAX</option>
+            <option value="720">720P // HD COMPACT</option>
+          </select>
+        </div>
+
+        <div class="field-block">
+          <div class="field-top">
+            <span class="field-name">Tốc độ mã hóa FFmpeg</span>
+          </div>
+          <select id="cfgVideoSpeed">
+            <option value="fast">FAST // ƯU TIÊN TỐC ĐỘ</option>
+            <option value="medium">MEDIUM // TỐI ƯU DUNG LƯỢNG</option>
+          </select>
+        </div>
+
+        <div class="field-block">
+          <div class="field-top">
+            <span class="field-name">Bitrate MP3 / AAC mặc định</span>
+          </div>
+          <select id="cfgAudioBitrate">
+            <option value="128">128 KBPS</option>
+            <option value="192">192 KBPS (DEFAULT)</option>
+            <option value="320">320 KBPS (MASTER)</option>
+          </select>
+        </div>
+
+        <div class="field-block">
+          <div class="field-top">
+            <span class="field-name">Chất lượng ảnh JPG / WebP</span>
+            <span class="field-val" id="lblImgQuality">82%</span>
+          </div>
+          <input type="range" id="cfgImgQuality" min="50" max="100" step="1" value="82">
+        </div>
+
+        <div class="field-block">
+          <div class="field-top">
+            <span class="field-name">Giới hạn chiều rộng ảnh (px)</span>
+          </div>
+          <input type="number" id="cfgImgMaxWidth" min="0" max="16384" placeholder="0 = GIỮ NGUYÊN GỐC (VD: 1920)">
+        </div>
+      </div>
+
+      <!-- Card 2: Output Behavior & System -->
+      <div class="bento-col">
+        <div class="sec-header">
+          <span class="sec-title">Hành vi đầu ra & Hệ thống</span>
+          <span class="sec-index">02 // I/O & OS</span>
+        </div>
+
+        <div class="field-block">
+          <div class="field-top">
+            <span class="field-name">Thư mục lưu kết quả</span>
+          </div>
+          <select id="cfgOutMode">
+            <option value="same">SAME_DIR // CÙNG THƯ MỤC TỆP GỐC</option>
+            <option value="custom">CUSTOM_DIR // THƯ MỤC CỐ ĐỊNH</option>
+          </select>
+          <div id="customDirRow" style="display:none; gap:6px; margin-top:8px;">
+            <input type="text" id="cfgCustomDir" placeholder="D:\Kameleo_Out">
+            <button class="btn-outline" id="pickDirBtn" type="button">CHỌN...</button>
+          </div>
+        </div>
+
+        <div class="field-block">
+          <div class="field-top">
+            <div>
+              <div class="field-name">Tự động xóa tệp gốc</div>
+              <div class="field-hint">Chuyển tệp gốc vào Recycle Bin sau khi hoàn tất</div>
+            </div>
+            <label class="b-toggle">
+              <input type="checkbox" id="cfgDeleteOrig">
+              <span class="b-track"></span>
+            </label>
+          </div>
+          <div id="delSafetyNote" class="field-hint" style="display:none; margin-top:6px; padding:8px; border:1px solid var(--border); color:var(--fg);">
+            [SAFETY_GUARD] Tệp gốc được đưa vào Thùng rác Windows (khôi phục được) và tự động miễn trừ cho lệnh Tạo phụ đề SRT/TXT & Tách ảnh bìa.
+          </div>
+        </div>
+
+        <div class="field-block">
+          <div class="field-top">
+            <div>
+              <div class="field-name">Khởi động cùng Windows</div>
+              <div class="field-hint">Chạy ngầm tại System Tray (~2–5 MB RAM)</div>
+            </div>
+            <label class="b-toggle">
+              <input type="checkbox" id="cfgAutoStart">
+              <span class="b-track"></span>
+            </label>
+          </div>
+        </div>
+
+        <div class="field-block">
+          <div class="field-hint">CONFIG_PATH</div>
+          <div class="mono" style="font-size:11.5px; color:var(--fg); word-break:break-all;">%LOCALAPPDATA%\Kameleo\config.json</div>
+        </div>
+      </div>
+
+      <!-- Card 3: Live config.json Code-Diff View -->
+      <div class="bento-col">
+        <div class="sec-header">
+          <span class="sec-title">config.json // Live Diff</span>
+          <div style="display:flex; gap:6px;">
+            <span class="v-chip"><span class="v-dot pass"></span>ADDED</span>
+            <span class="v-chip"><span class="v-dot run"></span>MODIFIED</span>
+          </div>
+        </div>
+        <div class="diff-viewer" id="configDiffBox"></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ==================== SCREEN 3: CUSTOM PRESETS ==================== -->
+<section id="screen-presets" class="screen">
+  <div class="container">
+    <div class="presets-grid">
+      <!-- Left: Preset Form + Saved List -->
+      <div class="bento-col">
+        <div class="sec-header">
+          <span class="sec-title" id="presetEditorTitle">Tạo Preset Menu chuột phải</span>
+          <span class="sec-index">03 // PRESET BUILDER</span>
+        </div>
+
+        <div class="preset-form-grid">
+          <div class="field-block full" style="border:none; padding-bottom:0;">
+            <span class="field-hint">TÊN HIỂN THỊ TRÊN MENU CHUỘT PHẢI *</span>
+            <input type="text" id="pName" maxlength="64" placeholder="VD: Video gửi Zalo 720p, Ảnh đăng web 1080px WebP">
+          </div>
+
+          <div class="field-block" style="border:none; padding-bottom:0;">
+            <span class="field-hint">NHÓM TỆP ÁP DỤNG</span>
+            <select id="pCategory">
+              <option value="video">VIDEO</option>
+              <option value="image">IMAGE (HÌNH ẢNH)</option>
+              <option value="audio">AUDIO (ÂM THANH)</option>
+            </select>
+          </div>
+
+          <div class="field-block" style="border:none; padding-bottom:0;">
+            <span class="field-hint">ĐỊNH DẠNG ĐÍCH</span>
+            <select id="pFormat"></select>
+          </div>
+
+          <div class="field-block pf pf-video" style="border:none; padding-bottom:0;">
+            <span class="field-hint">VIDEO CRF (18–32)</span>
+            <input type="number" id="pVideoCRF" min="18" max="32" value="28">
+          </div>
+
+          <div class="field-block pf pf-video" style="border:none; padding-bottom:0;">
+            <span class="field-hint">FFMPEG SPEED</span>
+            <select id="pVideoSpeed">
+              <option value="fast">fast</option>
+              <option value="medium">medium</option>
+            </select>
+          </div>
+
+          <div class="field-block pf pf-video pf-audio" style="border:none; padding-bottom:0;">
+            <span class="field-hint">AUDIO BITRATE (KBPS)</span>
+            <select id="pAudioBitrate">
+              <option value="64">64 kbps</option>
+              <option value="128" selected>128 kbps</option>
+              <option value="192">192 kbps</option>
+              <option value="256">256 kbps</option>
+              <option value="320">320 kbps</option>
+            </select>
+          </div>
+
+          <div class="field-block pf pf-image" style="border:none; padding-bottom:0;">
+            <span class="field-hint">IMAGE QUALITY (50–100%)</span>
+            <input type="number" id="pImageQuality" min="50" max="100" value="82">
+          </div>
+
+          <div class="field-block pf pf-video pf-image" style="border:none; padding-bottom:0;">
+            <span class="field-hint">MAX WIDTH (PX, 0 = GỐC)</span>
+            <input type="number" id="pMaxWidth" min="0" max="16384" placeholder="VD: 1280">
+          </div>
+
+          <div class="field-block pf pf-video pf-image" style="border:none; padding-bottom:0;">
+            <span class="field-hint">XOAY KHUNG HÌNH</span>
+            <select id="pRotate">
+              <option value="0">0° (Không xoay)</option>
+              <option value="90">90° CW (Phải)</option>
+              <option value="180">180°</option>
+              <option value="270">270° CW (Trái)</option>
+            </select>
+          </div>
+
+          <div class="field-block full pf pf-video" style="border:none; padding-bottom:4px; flex-direction:row; align-items:center; justify-content:space-between;">
+            <span class="field-name">Tắt tiếng video (Mute -an)</span>
+            <label class="b-toggle">
+              <input type="checkbox" id="pMute">
+              <span class="b-track"></span>
+            </label>
+          </div>
+
+          <div class="full" style="display:flex; gap:8px; padding-top:4px;">
+            <button class="btn-square" id="commitPresetBtn" type="button">+ GHI NHẬN VÀO DANH SÁCH ↗</button>
+            <button class="btn-outline" id="cancelEditPresetBtn" type="button" style="display:none;">HỦY SỬA</button>
+          </div>
+        </div>
+
+        <div class="sec-header" style="margin-top:8px;">
+          <span class="sec-title">Preset đang hoạt động</span>
+          <span class="sec-index mono" id="presetTotalLabel">0 ITEMS</span>
+        </div>
+        <div id="savedPresetsContainer"></div>
+      </div>
+
+      <!-- Right: Live Windows Context Menu Tree Preview -->
+      <div class="bento-col">
+        <div class="sec-header">
+          <span class="sec-title">Xem trước Menu chuột phải Windows</span>
+          <span class="v-chip"><span class="v-dot run"></span>LIVE REGISTRY</span>
+        </div>
+        <div class="field-hint" id="ctxSampleLabel">Chuột phải trên tệp mẫu: demo_clip.mp4</div>
+        <div class="ctx-mock" id="ctxMenuMock"></div>
+
+        <div class="field-block" style="margin-top:8px;">
+          <div class="field-hint">CLI INVOCATION PREVIEW</div>
+          <div class="mono" id="cliPreviewBox" style="padding:10px; background:#000; border:1px solid var(--border); color:var(--fg); font-size:11.5px; word-break:break-all;">
+            Kameleo.exe --input "%1" --preset "..."
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<input type="file" id="hiddenFilePicker" multiple style="display:none">
+
+<div class="status-bar" id="toastBar">
+  <span class="v-chip"><span class="v-dot pass"></span>SYNCED</span>
+  <span class="mono" id="toastBarMsg" style="font-size:12px; color:var(--white);">Đã lưu config.json & đồng bộ Registry!</span>
+</div>
+
+<script>
+(() => {
+  const qs = new URLSearchParams(location.search);
+  const token = qs.get('token') || '';
+  const initialTab = qs.get('tab') || (location.pathname.includes('batch') ? 'batch' : 'batch');
+
+  let activeTab = initialTab;
+  let activeGroupFilter = 'all';
+  let focusedItemId = '';
+  let editingPresetIdx = -1;
+
+  let appState = {
+    edition: 'lite',
+    is_pro: false,
+    autostart: false,
+    config: {
+      defaults: {
+        video_crf: 26, video_max_res: 'original', video_speed: 'fast',
+        audio_mp3_bitrate: 192, image_quality: 82, image_max_width: 0,
+        output_dir_mode: 'same', custom_output_dir: '', delete_original: false
+      },
+      presets: []
+    }
+  };
+  let savedConfigSnapshot = JSON.parse(JSON.stringify(appState.config));
+
+  let batchSnap = {
+    trace_id: 'trc_init', edition: 'lite', is_pro: false, running: false,
+    worker_limit: 4, active_workers: 0, total: 0, completed: 0, succeeded: 0, failed: 0,
+    elapsed_ms: 0, primary_out_dir: '', items: [], group_shortcuts: []
+  };
+
+  const formatsPool = {
+    lite: {
+      video: ['mp4', 'gif', 'mp3', 'wav'],
+      audio: ['mp3', 'wav', 'm4a', 'flac', 'ogg'],
+      image: ['jpg', 'png', 'webp', 'bmp', 'ico', 'pdf']
+    },
+    pro: {
+      video: ['mp4', 'mkv', 'webm', 'mov', 'avi', 'gif', 'mp3', 'wav', 'm4a', 'flac', 'opus'],
+      audio: ['mp3', 'wav', 'm4a', 'flac', 'ogg', 'aac', 'opus', 'm4r'],
+      image: ['jpg', 'png', 'webp', 'avif', 'ico', 'tiff', 'bmp', 'tga', 'gif', 'pdf']
+    }
+  };
+
+  function esc(s) {
+    return String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  }
+
+  function fmtSize(b) {
+    if (!b || b <= 0) return '0 B';
+    const u = ['B', 'KB', 'MB', 'GB'];
+    let i = 0, v = b;
+    while (v >= 1024 && i < u.length - 1) { v /= 1024; i++; }
+    return `${v.toFixed(i === 0 ? 0 : 1)} ${u[i]}`;
+  }
+
+  function fmtDur(ms) {
+    if (!ms || ms <= 0) return '—';
+    if (ms < 1000) return `${ms}ms`;
+    return `${(ms / 1000).toFixed(2)}s`;
+  }
+
+  async function api(path, method = 'GET', body = null) {
+    const opts = { method, headers: { 'X-Kameleo-Token': token } };
+    if (body !== null) {
+      opts.headers['Content-Type'] = 'application/json';
+      opts.body = JSON.stringify(body);
+    }
+    const res = await fetch(path, opts);
+    if (!res.ok) throw new Error(await res.text());
+    if (res.status === 204) return null;
+    return res.json();
+  }
+
+  function notifyBanner(msg) {
+    const bar = document.getElementById('toastBar');
+    document.getElementById('toastBarMsg').textContent = msg;
+    bar.classList.add('show');
+    setTimeout(() => bar.classList.remove('show'), 3000);
+  }
+
+  // --- NAVIGATION ---
+  function switchTab(tab) {
+    activeTab = tab;
+    document.querySelectorAll('.nav-tab, .mobile-nav-item').forEach(el => {
+      el.classList.toggle('active', el.dataset.tab === tab);
+    });
+    document.querySelectorAll('.screen').forEach(sc => sc.classList.remove('active'));
+    const targetScreen = document.getElementById('screen-' + tab);
+    if (targetScreen) targetScreen.classList.add('active');
+
+    document.getElementById('batchHeaderActions').style.display = tab === 'batch' ? 'flex' : 'none';
+    document.getElementById('configHeaderActions').style.display = tab === 'batch' ? 'none' : 'flex';
+    document.getElementById('mobileNavOverlay').classList.remove('open');
+
+    if (tab === 'settings') renderConfigDiff();
+    if (tab === 'presets') renderContextMenuMock();
+  }
+
+  document.querySelectorAll('[data-tab]').forEach(btn => {
+    btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+  });
+  document.getElementById('mobileMenuBtn').addEventListener('click', () => {
+    document.getElementById('mobileNavOverlay').classList.toggle('open');
+  });
+
+  // --- SCREEN 1: BATCH CONVERT RENDERING ---
+  function dotClassForStatus(st) {
+    if (st === 'done') return 'pass';
+    if (st === 'running') return 'run';
+    if (st === 'error' || st === 'unsupported') return 'fail';
+    return 'warn';
+  }
+
+  function chipLabelForStatus(st) {
+    if (st === 'done') return 'PASS';
+    if (st === 'running') return 'RUNNING';
+    if (st === 'error') return 'FAIL';
+    if (st === 'unsupported') return 'UNSUPPORTED';
+    return 'QUEUED';
+  }
+
+  function renderBatch() {
+    document.getElementById('editionChipText').textContent = batchSnap.is_pro ? 'PRO' : 'LITE';
+
+    // Metrics 4-col grid
+    document.getElementById('mTotalFiles').textContent = (batchSnap.items || []).length;
+    document.getElementById('mWorkers').textContent = batchSnap.active_workers || 0;
+    document.getElementById('mWorkerUnit').textContent = `/ ${batchSnap.worker_limit || 4} threads`;
+    document.getElementById('mCompleted').textContent = batchSnap.succeeded || 0;
+    document.getElementById('mFailUnit').textContent = batchSnap.failed > 0 ? `pass (${batchSnap.failed} fail)` : 'pass';
+
+    const ems = batchSnap.elapsed_ms || 0;
+    if (ems >= 1000) {
+      document.getElementById('mElapsed').textContent = (ems / 1000).toFixed(1);
+      document.getElementById('mElapsedUnit').textContent = 's';
+    } else {
+      document.getElementById('mElapsed').textContent = ems;
+      document.getElementById('mElapsedUnit').textContent = 'ms';
+    }
+
+    // Header CTA states
+    const items = batchSnap.items || [];
+    const runnable = items.filter(i => i.status === 'pending' || i.status === 'error').length;
+    const startBtn = document.getElementById('hdrStartBatchBtn');
+    startBtn.disabled = batchSnap.running || runnable === 0;
+    startBtn.textContent = batchSnap.running ? `Đang xử lý (${batchSnap.completed}/${batchSnap.total})...` : `Bắt đầu chuyển đổi ↗`;
+    document.getElementById('hdrOpenDirBtn').style.display = batchSnap.succeeded > 0 ? 'inline-flex' : 'none';
+    document.getElementById('hdrAddFilesBtn').disabled = batchSnap.running;
+
+    // Trace chips
+    document.getElementById('traceIdText').textContent = batchSnap.trace_id || 'trc_idle';
+    const runningCnt = items.filter(i => i.status === 'running').length;
+    const queuedCnt = items.filter(i => i.status === 'pending').length;
+    document.getElementById('chipPass').textContent = `${batchSnap.succeeded || 0} PASS`;
+    document.getElementById('chipRun').textContent = `${runningCnt} RUNNING`;
+    document.getElementById('chipQueue').textContent = `${queuedCnt} QUEUED`;
+    const failWrap = document.getElementById('chipFailWrap');
+    failWrap.style.display = batchSnap.failed > 0 ? 'inline-flex' : 'none';
+    document.getElementById('chipFail').textContent = `${batchSnap.failed} FAIL`;
+
+    // Sidebar Group Filters
+    const groupsPresent = [...new Set(items.map(i => i.group_key))];
+    if (activeGroupFilter !== 'all' && !groupsPresent.includes(activeGroupFilter)) {
+      activeGroupFilter = 'all';
+    }
+    const pillsEl = document.getElementById('groupFilterPills');
+    let pillsHTML = `<button class="filter-btn ${activeGroupFilter === 'all' ? 'active' : ''}" data-filter="all" type="button">ALL (${items.length})</button>`;
+    groupsPresent.forEach(gk => {
+      const cnt = items.filter(i => i.group_key === gk).length;
+      pillsHTML += `<button class="filter-btn ${activeGroupFilter === gk ? 'active' : ''}" data-filter="${esc(gk)}" type="button">${esc(gk.toUpperCase())} (${cnt})</button>`;
+    });
+    pillsEl.innerHTML = pillsHTML;
+    pillsEl.querySelectorAll('[data-filter]').forEach(b => {
+      b.addEventListener('click', () => { activeGroupFilter = b.dataset.filter; renderBatch(); });
+    });
+
+    // Quick Group Apply Dropdowns
+    const shortcuts = batchSnap.group_shortcuts || [];
+    const qSec = document.getElementById('quickGroupSec');
+    const qBox = document.getElementById('quickGroupSelects');
+    if (shortcuts.length === 0) {
+      qSec.style.display = 'none';
+    } else {
+      qSec.style.display = 'block';
+      qBox.innerHTML = shortcuts.map(g => `
+        <div class="group-apply-item">
+          <label>TẤT CẢ ${esc(g.group_label)} (${g.count}) →</label>
+          <select data-qgroup="${esc(g.group_key)}" ${batchSnap.running ? 'disabled' : ''}>
+            <option value="">-- Chọn định dạng --</option>
+            ${g.targets.map(t => `<option value="${esc(t.value)}">${esc(t.label)}</option>`).join('')}
+          </select>
+        </div>
+      `).join('');
+      qBox.querySelectorAll('select[data-qgroup]').forEach(sel => {
+        sel.addEventListener('change', () => {
+          if (sel.value) api('/api/batch/apply-group', 'POST', { group_key: sel.dataset.qgroup, target: sel.value });
+        });
+      });
+    }
+
+    // Filtered items
+    const visibleItems = activeGroupFilter === 'all' ? items : items.filter(i => i.group_key === activeGroupFilter);
+
+    // Sidebar Span Stream
+    document.getElementById('sidebarSpanCount').textContent = visibleItems.length;
+    const spanListEl = document.getElementById('spanSidebarList');
+    spanListEl.innerHTML = visibleItems.map(it => `
+      <div class="span-nav-item ${focusedItemId === it.id ? 'active' : ''}" data-focus-id="${esc(it.id)}">
+        <span class="v-dot ${dotClassForStatus(it.status)}"></span>
+        <span class="span-nav-id">${esc(it.span_id)}</span>
+        <span class="span-nav-name">${esc(it.name)}</span>
+      </div>
+    `).join('');
+    spanListEl.querySelectorAll('[data-focus-id]').forEach(el => {
+      el.addEventListener('click', () => {
+        focusedItemId = el.dataset.focusId;
+        renderBatch();
+        const row = document.getElementById('row-' + focusedItemId);
+        if (row) row.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      });
+    });
+
+    // Main Event Stream Table
+    const wrap = document.getElementById('batchTableContainer');
+    if (visibleItems.length === 0) {
+      wrap.innerHTML = `
+        <div class="empty-dropzone" id="emptyDropArea">
+          <h3>Kéo thả các tệp vào luồng xử lý</h3>
+          <p>[ VIDEO • AUDIO • IMAGE / RAW / PSD • PDF • OFFICE • SUBTITLE ] — Bấm để chọn tệp từ Windows</p>
+        </div>
+      `;
+      document.getElementById('emptyDropArea').addEventListener('click', triggerPickFiles);
+      return;
+    }
+
+    const totalHorizon = Math.max(batchSnap.elapsed_ms || 1, 1);
+
+    const rowsHTML = visibleItems.map(it => {
+      let targetSelect = `<span style="color:var(--muted);">—</span>`;
+      if (it.targets && it.targets.length > 0) {
+        targetSelect = `
+          <select data-row-target="${esc(it.id)}" ${batchSnap.running || it.status === 'running' ? 'disabled' : ''}>
+            ${it.targets.map(t => `<option value="${esc(t.value)}" ${t.value === it.selected_to ? 'selected' : ''}>${esc(t.label)}</option>`).join('')}
+          </select>
+        `;
+      }
+
+      // Compute Waterfall Span left% and width%
+      let leftPct = 0, widthPct = 0;
+      if (it.status === 'running' || it.status === 'done' || it.status === 'error') {
+        leftPct = Math.min(92, Math.max(0, ((it.offset_ms || 0) / totalHorizon) * 100));
+        widthPct = Math.max(6, Math.min(100 - leftPct, ((it.duration_ms || 1) / totalHorizon) * 100));
+      } else if (it.status === 'pending') {
+        leftPct = 0;
+        widthPct = 4;
+      }
+
+      let subLine = `<div class="f-meta">${esc(it.group_label)} • ${fmtSize(it.size_bytes)}</div>`;
+      if (it.status === 'done' && it.output_name) {
+        subLine += `<div class="f-out">↳ ${esc(it.output_name)}</div>`;
+      } else if ((it.status === 'error' || it.status === 'unsupported') && it.error_msg) {
+        subLine += `<div class="f-err">${esc(it.error_msg)}</div>`;
+      }
+
+      const openBtn = (it.status === 'done' && it.output_path)
+        ? `<button class="icon-act" data-open-item="${esc(it.id)}" title="Mở thư mục chứa tệp">↗</button>`
+        : '';
+
+      return `
+        <tr id="row-${esc(it.id)}" class="${focusedItemId === it.id ? 'focused' : ''}">
+          <td style="min-width:230px;">
+            <div><span class="span-code">${esc(it.span_id)}</span><span class="f-title">${esc(it.name)}</span></div>
+            ${subLine}
+          </td>
+          <td style="width:220px;">${targetSelect}</td>
+          <td style="min-width:180px;">
+            <div class="tl-track">
+              <div class="tl-bar ${it.status === 'running' ? 'active' : ''}" style="left:${leftPct.toFixed(1)}%; width:${widthPct.toFixed(1)}%;"></div>
+            </div>
+          </td>
+          <td style="width:195px; white-space:nowrap;">
+            <div style="display:flex; align-items:center; justify-content:space-between; gap:8px;">
+              <span class="v-chip"><span class="v-dot ${dotClassForStatus(it.status)}"></span>${chipLabelForStatus(it.status)}</span>
+              <span style="color:var(--muted);">${fmtDur(it.duration_ms)}</span>
+              <span>
+                ${openBtn}
+                <button class="icon-act" data-del-item="${esc(it.id)}" ${it.status === 'running' ? 'disabled' : ''} title="Xóa">×</button>
+              </span>
+            </div>
+          </td>
+        </tr>
+      `;
+    }).join('');
+
+    wrap.innerHTML = `
+      <table class="event-table">
+        <thead>
+          <tr>
+            <th>FILE / SPAN</th>
+            <th>TARGET</th>
+            <th>TIMELINE / PROGRESS</th>
+            <th>STATUS / DURATION</th>
+          </tr>
+        </thead>
+        <tbody>${rowsHTML}</tbody>
+      </table>
+    `;
+
+    wrap.querySelectorAll('select[data-row-target]').forEach(sel => {
+      sel.addEventListener('change', () => api('/api/batch/update-item', 'POST', { id: sel.dataset.rowTarget, target: sel.value }));
+    });
+    wrap.querySelectorAll('[data-del-item]').forEach(btn => {
+      btn.addEventListener('click', () => api('/api/batch/remove-item', 'POST', { id: btn.dataset.delItem }));
+    });
+    wrap.querySelectorAll('[data-open-item]').forEach(btn => {
+      btn.addEventListener('click', () => api('/api/batch/open-result', 'POST', { item_id: btn.dataset.openItem }));
+    });
+  }
+
+  async function triggerPickFiles() {
+    if (batchSnap.running) return;
+    try {
+      await api('/api/batch/pick-files', 'POST', {});
+    } catch (_) {
+      document.getElementById('hiddenFilePicker').click();
+    }
+  }
+
+  async function uploadDroppedFiles(files) {
+    if (!files || files.length === 0 || batchSnap.running) return;
+    switchTab('batch');
+    for (const f of files) {
+      await fetch('/api/batch/upload?name=' + encodeURIComponent(f.name), {
+        method: 'POST',
+        headers: { 'X-Kameleo-Token': token },
+        body: f
+      });
+    }
+  }
+
+  document.getElementById('hdrAddFilesBtn').addEventListener('click', triggerPickFiles);
+  document.getElementById('hdrStartBatchBtn').addEventListener('click', () => api('/api/batch/start', 'POST', {}));
+  document.getElementById('hdrOpenDirBtn').addEventListener('click', () => api('/api/batch/open-result', 'POST', {}));
+  document.getElementById('clearBatchBtn').addEventListener('click', () => api('/api/batch/clear', 'POST', {}));
+  document.getElementById('hiddenFilePicker').addEventListener('change', e => {
+    uploadDroppedFiles(e.target.files);
+    e.target.value = '';
+  });
+
+  // Full-window Drag & Drop
+  let dragCnt = 0;
+  const dragMask = document.getElementById('dragMask');
+  window.addEventListener('dragenter', e => { e.preventDefault(); dragCnt++; dragMask.classList.add('active'); });
+  window.addEventListener('dragover', e => e.preventDefault());
+  window.addEventListener('dragleave', e => { e.preventDefault(); dragCnt = Math.max(0, dragCnt - 1); if (!dragCnt) dragMask.classList.remove('active'); });
+  window.addEventListener('drop', e => {
+    e.preventDefault(); dragCnt = 0; dragMask.classList.remove('active');
+    if (e.dataTransfer && e.dataTransfer.files) uploadDroppedFiles(e.dataTransfer.files);
+  });
+
+  // --- SCREEN 2: GENERAL SETTINGS & LIVE CODE-DIFF ---
+  function readDraftConfig() {
+    return {
+      defaults: {
+        video_crf: parseInt(document.getElementById('cfgVideoCRF').value, 10) || 26,
+        video_max_res: document.getElementById('cfgVideoMaxRes').value,
+        video_speed: document.getElementById('cfgVideoSpeed').value,
+        audio_mp3_bitrate: parseInt(document.getElementById('cfgAudioBitrate').value, 10) || 192,
+        image_quality: parseInt(document.getElementById('cfgImgQuality').value, 10) || 82,
+        image_max_width: parseInt(document.getElementById('cfgImgMaxWidth').value, 10) || 0,
+        output_dir_mode: document.getElementById('cfgOutMode').value,
+        custom_output_dir: document.getElementById('cfgCustomDir').value.trim(),
+        delete_original: document.getElementById('cfgDeleteOrig').checked
+      },
+      presets: appState.config.presets || []
+    };
+  }
+
+  function populateSettingsForm() {
+    const d = appState.config.defaults;
+    document.getElementById('cfgVideoCRF').value = d.video_crf || 26;
+    document.getElementById('lblVideoCRF').textContent = `CRF ${d.video_crf || 26}`;
+    document.getElementById('cfgVideoMaxRes').value = d.video_max_res || 'original';
+    document.getElementById('cfgVideoSpeed').value = d.video_speed || 'fast';
+    document.getElementById('cfgAudioBitrate').value = String(d.audio_mp3_bitrate || 192);
+    document.getElementById('cfgImgQuality').value = d.image_quality || 82;
+    document.getElementById('lblImgQuality').textContent = `${d.image_quality || 82}%`;
+    document.getElementById('cfgImgMaxWidth').value = d.image_max_width > 0 ? d.image_max_width : '';
+    document.getElementById('cfgOutMode').value = d.output_dir_mode || 'same';
+    document.getElementById('cfgCustomDir').value = d.custom_output_dir || '';
+    document.getElementById('cfgDeleteOrig').checked = !!d.delete_original;
+    document.getElementById('cfgAutoStart').checked = !!appState.autostart;
+    syncSettingsVisibility();
+    renderConfigDiff();
+    renderPresetsScreen();
+  }
+
+  function syncSettingsVisibility() {
+    document.getElementById('customDirRow').style.display =
+      document.getElementById('cfgOutMode').value === 'custom' ? 'flex' : 'none';
+    document.getElementById('delSafetyNote').style.display =
+      document.getElementById('cfgDeleteOrig').checked ? 'block' : 'none';
+  }
+
+  function renderConfigDiff() {
+    const draft = readDraftConfig();
+    const baseLines = JSON.stringify(savedConfigSnapshot, null, 2).split('\n');
+    const curLines = JSON.stringify(draft, null, 2).split('\n');
+    const baseSet = new Set(baseLines.map(l => l.trim()));
+
+    const html = curLines.map((line, i) => {
+      const baseAtIdx = baseLines[i];
+      let cls = '';
+      let sig = ' ';
+      if (baseAtIdx === undefined || (!baseSet.has(line.trim()) && i >= baseLines.length - 2)) {
+        cls = 'added';
+        sig = '+';
+      } else if (baseAtIdx !== line) {
+        cls = curLines.length > baseLines.length && ! line.includes('"video_') && !line.includes('"image_') && !line.includes('"audio_') && !line.includes('"output_') && !line.includes('"custom_') && !line.includes('"delete_')
+          ? 'added'
+          : 'modified';
+        sig = cls === 'added' ? '+' : '~';
+      }
+      return `<div class="diff-line ${cls}"><span class="diff-ln">${i + 1}</span><span class="diff-sig">${sig}</span><span>${esc(line)}</span></div>`;
+    }).join('');
+    document.getElementById('configDiffBox').innerHTML = html;
+  }
+
+  ['cfgVideoCRF', 'cfgVideoMaxRes', 'cfgVideoSpeed', 'cfgAudioBitrate', 'cfgImgQuality', 'cfgImgMaxWidth', 'cfgOutMode', 'cfgCustomDir', 'cfgDeleteOrig'].forEach(id => {
+    const el = document.getElementById(id);
+    el.addEventListener('input', () => {
+      document.getElementById('lblVideoCRF').textContent = `CRF ${document.getElementById('cfgVideoCRF').value}`;
+      document.getElementById('lblImgQuality').textContent = `${document.getElementById('cfgImgQuality').value}%`;
+      syncSettingsVisibility();
+      renderConfigDiff();
+    });
+    el.addEventListener('change', () => {
+      if (id === 'cfgDeleteOrig' && el.checked) {
+        if (!confirm('Xác nhận bật "Tự động xóa tệp gốc"?\nTệp gốc sẽ được chuyển vào Thùng rác Windows sau khi chuyển đổi thành công.')) {
+          el.checked = false;
+        }
+      }
+      syncSettingsVisibility();
+      renderConfigDiff();
+    });
+  });
+
+  document.getElementById('pickDirBtn').addEventListener('click', async () => {
+    const r = await api('/api/pick-folder', 'POST', {});
+    if (r && r.folder) {
+      document.getElementById('cfgCustomDir').value = r.folder;
+      renderConfigDiff();
+    }
+  });
+
+  // --- SCREEN 3: CUSTOM PRESETS & LIVE CONTEXT MENU PREVIEW ---
+  function syncPresetCategoryFields() {
+    const cat = document.getElementById('pCategory').value;
+    const pool = (appState.is_pro ? formatsPool.pro : formatsPool.lite)[cat] || [];
+    const sel = document.getElementById('pFormat');
+    const prev = sel.value;
+    sel.innerHTML = pool.map(f => `<option value="${f}">.${f.toUpperCase()}</option>`).join('');
+    if (pool.includes(prev)) sel.value = prev;
+
+    document.querySelectorAll('.pf').forEach(el => {
+      el.style.display = el.classList.contains('pf-' + cat) ? 'flex' : 'none';
+    });
+    renderContextMenuMock();
+  }
+
+  document.getElementById('pCategory').addEventListener('change', syncPresetCategoryFields);
+  ['pName', 'pFormat', 'pVideoCRF', 'pVideoSpeed', 'pAudioBitrate', 'pImageQuality', 'pMaxWidth', 'pRotate', 'pMute'].forEach(id => {
+    document.getElementById(id).addEventListener('input', renderContextMenuMock);
+    document.getElementById(id).addEventListener('change', renderContextMenuMock);
+  });
+
+  function renderContextMenuMock() {
+    const cat = document.getElementById('pCategory').value;
+    const draftName = document.getElementById('pName').value.trim();
+    const sampleFiles = { video: 'demo_clip.mp4', image: 'hero_banner.png', audio: 'podcast_ep01.wav' };
+    const baseItems = {
+      video: ['Sang MP3 (Tách nhạc)', 'Sang GIF', 'Nén nhẹ dung lượng'],
+      image: ['Sang JPG', 'Sang WebP', 'Sang PDF', 'Nén nhẹ dung lượng'],
+      audio: ['Sang MP3', 'Sang M4A']
+    };
+
+    document.getElementById('ctxSampleLabel').textContent = `Chuột phải trên tệp mẫu: ${sampleFiles[cat]}`;
+
+    const savedInCat = (appState.config.presets || []).filter((p, idx) => p.category === cat && idx !== editingPresetIdx);
+    let html = `<div class="ctx-item" style="color:var(--white); font-weight:600;"><span>Kameleo — Chuyển đổi</span><span>▸</span></div><div class="ctx-sep"></div>`;
+    (baseItems[cat] || []).forEach(lbl => {
+      html += `<div class="ctx-item"><span>${esc(lbl)}</span></div>`;
+    });
+
+    if (savedInCat.length > 0 || draftName) {
+      html += `<div class="ctx-sep"></div>`;
+      savedInCat.forEach(p => {
+        html += `<div class="ctx-item custom"><span>${esc(p.name)}</span><span>.${esc(p.format)}</span></div>`;
+      });
+      if (draftName) {
+        const fmt = document.getElementById('pFormat').value || 'mp4';
+        html += `<div class="ctx-item draft"><span>${esc(draftName)}</span><span>[DRAFT .${esc(fmt)}]</span></div>`;
+      }
+    }
+
+    if (appState.is_pro) {
+      html += `<div class="ctx-sep"></div><div class="ctx-item"><span>Xem thêm...</span><span>▸</span></div>`;
+    }
+    document.getElementById('ctxMenuMock').innerHTML = html;
+    document.getElementById('cliPreviewBox').textContent =
+      `Kameleo.exe --input "%1" --preset "${draftName || '<tên_preset>'}"`;
+  }
+
+  function renderPresetsScreen() {
+    const list = appState.config.presets || [];
+    document.getElementById('navPresetCount').textContent = list.length;
+    document.getElementById('presetTotalLabel').textContent = `${list.length} ITEMS`;
+
+    const box = document.getElementById('savedPresetsContainer');
+    if (list.length === 0) {
+      box.innerHTML = `<div class="field-hint" style="padding:18px; border:1px dashed var(--border); text-align:center;">CHƯA CÓ PRESET TÙY CHỈNH — NHẬP THÔNG SỐ Ở TRÊN RỒI BẤM "LƯU & ÁP DỤNG ↗"</div>`;
+    } else {
+      box.innerHTML = list.map((p, idx) => `
+        <div class="preset-row-card">
+          <div>
+            <div class="mono" style="color:var(--white); font-size:12.5px;">${esc(p.name)}</div>
+            <div class="field-hint">${esc(p.category.toUpperCase())} → .${esc(p.format.toUpperCase())} ${p.max_width > 0 ? `• MAX ${p.max_width}PX` : ''} ${p.rotate > 0 ? `• ROT ${p.rotate}°` : ''}</div>
+          </div>
+          <div style="display:flex; gap:6px;">
+            <button class="btn-outline" type="button" data-edit-p="${idx}" style="padding:5px 9px;">SỬA</button>
+            <button class="btn-outline" type="button" data-del-p="${idx}" style="padding:5px 9px;">XÓA</button>
+          </div>
+        </div>
+      `).join('');
+
+      box.querySelectorAll('[data-edit-p]').forEach(b => {
+        b.addEventListener('click', () => {
+          editingPresetIdx = parseInt(b.dataset.editP, 10);
+          const p = appState.config.presets[editingPresetIdx];
+          document.getElementById('presetEditorTitle').textContent = 'Chỉnh sửa Preset';
+          document.getElementById('cancelEditPresetBtn').style.display = 'inline-flex';
+          document.getElementById('pName').value = p.name;
+          document.getElementById('pCategory').value = p.category;
+          syncPresetCategoryFields();
+          document.getElementById('pFormat').value = p.format;
+          document.getElementById('pVideoCRF').value = p.video_crf || 28;
+          document.getElementById('pVideoSpeed').value = p.video_speed || 'fast';
+          document.getElementById('pAudioBitrate').value = String(p.audio_bitrate || 128);
+          document.getElementById('pImageQuality').value = p.image_quality || 82;
+          document.getElementById('pMaxWidth').value = p.max_width > 0 ? p.max_width : '';
+          document.getElementById('pRotate').value = String(p.rotate || 0);
+          document.getElementById('pMute').checked = !!p.mute_video;
+          renderContextMenuMock();
+        });
+      });
+
+      box.querySelectorAll('[data-del-p]').forEach(b => {
+        b.addEventListener('click', () => {
+          appState.config.presets.splice(parseInt(b.dataset.delP, 10), 1);
+          resetPresetForm();
+          renderPresetsScreen();
+          renderConfigDiff();
+        });
+      });
+    }
+    syncPresetCategoryFields();
+  }
+
+  function resetPresetForm() {
+    editingPresetIdx = -1;
+    document.getElementById('presetEditorTitle').textContent = 'Tạo Preset Menu chuột phải';
+    document.getElementById('cancelEditPresetBtn').style.display = 'none';
+    document.getElementById('pName').value = '';
+    document.getElementById('pMaxWidth').value = '';
+    document.getElementById('pRotate').value = '0';
+    document.getElementById('pMute').checked = false;
+    renderContextMenuMock();
+  }
+
+  document.getElementById('cancelEditPresetBtn').addEventListener('click', resetPresetForm);
+
+  document.getElementById('commitPresetBtn').addEventListener('click', () => {
+    const name = document.getElementById('pName').value.trim();
+    if (!name) {
+      alert('Vui lòng nhập Tên hiển thị trên Menu chuột phải!');
+      return;
+    }
+    const obj = {
+      id: editingPresetIdx >= 0 ? appState.config.presets[editingPresetIdx].id : ('preset_' + Date.now()),
+      name,
+      category: document.getElementById('pCategory').value,
+      format: document.getElementById('pFormat').value,
+      video_crf: parseInt(document.getElementById('pVideoCRF').value, 10) || 26,
+      video_speed: document.getElementById('pVideoSpeed').value,
+      audio_bitrate: parseInt(document.getElementById('pAudioBitrate').value, 10) || 128,
+      image_quality: parseInt(document.getElementById('pImageQuality').value, 10) || 82,
+      max_width: parseInt(document.getElementById('pMaxWidth').value, 10) || 0,
+      rotate: parseInt(document.getElementById('pRotate').value, 10) || 0,
+      mute_video: document.getElementById('pMute').checked
+    };
+    if (editingPresetIdx >= 0) appState.config.presets[editingPresetIdx] = obj;
+    else appState.config.presets.push(obj);
+
+    resetPresetForm();
+    renderPresetsScreen();
+    renderConfigDiff();
+    notifyBanner('Đã ghi nhận Preset — bấm "Lưu & Áp dụng ↗" trên góc phải để cập nhật Registry!');
+  });
+
+  // Save & Reset Config Actions
+  document.getElementById('hdrSaveConfigBtn').addEventListener('click', async () => {
+    // If user typed a preset name in Tab 3 and directly hit "Lưu & Áp dụng ↗", auto-commit it first!
+    if (activeTab === 'presets' && document.getElementById('pName').value.trim() !== '') {
+      document.getElementById('commitPresetBtn').click();
+    }
+    const draft = readDraftConfig();
+    if (draft.defaults.output_dir_mode === 'custom' && !draft.defaults.custom_output_dir) {
+      alert('Vui lòng nhập hoặc chọn đường dẫn Thư mục lưu cố định!');
+      return;
+    }
+    const btn = document.getElementById('hdrSaveConfigBtn');
+    btn.disabled = true;
+    btn.textContent = 'Đang đồng bộ...';
+    try {
+      const res = await api('/api/save', 'POST', {
+        autostart: document.getElementById('cfgAutoStart').checked,
+        config: draft
+      });
+      appState = res;
+      savedConfigSnapshot = JSON.parse(JSON.stringify(res.config));
+      populateSettingsForm();
+      notifyBanner('Đã lưu config.json & cập nhật Menu chuột phải Windows!');
+    } catch (err) {
+      alert('Lỗi khi lưu cấu hình: ' + err.message);
+    } finally {
+      btn.disabled = false;
+      btn.textContent = 'Lưu & Áp dụng ↗';
+    }
+  });
+
+  document.getElementById('hdrResetBtn').addEventListener('click', () => {
+    if (!confirm('Khôi phục các thông số Cài đặt chung về mặc định cân bằng?')) return;
+    appState.config.defaults = {
+      video_crf: 26, video_max_res: 'original', video_speed: 'fast',
+      audio_mp3_bitrate: 192, image_quality: 82, image_max_width: 0,
+      output_dir_mode: 'same', custom_output_dir: '', delete_original: false
+    };
+    populateSettingsForm();
+  });
+
+  // --- BOOTSTRAP & SSE STREAM ---
+  switchTab(activeTab);
+
+  api('/api/state').then(s => {
+    appState = s;
+    savedConfigSnapshot = JSON.parse(JSON.stringify(s.config));
+    document.getElementById('editionChipText').textContent = s.is_pro ? 'PRO' : 'LITE';
+    populateSettingsForm();
+  }).catch(() => {});
+
+  const es = new EventSource('/api/batch/events?token=' + encodeURIComponent(token));
+  es.onmessage = ev => {
+    try {
+      batchSnap = JSON.parse(ev.data);
+      renderBatch();
+    } catch (_) {}
+  };
+  es.onerror = () => {
+    api('/api/batch/state').then(s => { batchSnap = s; renderBatch(); }).catch(() => {});
+  };
+
+  setInterval(() => {
+    fetch('/api/heartbeat', { method: 'POST', headers: { 'X-Kameleo-Token': token } }).catch(() => {});
+  }, 4000);
+
+  window.addEventListener('pagehide', () => {
+    es.close();
+    if (navigator.sendBeacon) {
+      navigator.sendBeacon('/api/close?token=' + encodeURIComponent(token), '');
+    }
+  });
+})();
+</script>
+</body>
+</html>

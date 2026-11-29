@@ -127,6 +127,21 @@ func RegisterContextMenus(exePath string) error {
 		}
 	}
 
+	// Register Mixed-Format Batch UI on HKCU\Software\Classes\*\shell\KameleoBatch
+	batchKeyPath := `Software\Classes\*\shell\KameleoBatch`
+	_ = deleteKeyRecursive(root, batchKeyPath)
+	_ = deleteKeyRecursive(registry.LOCAL_MACHINE, batchKeyPath)
+	if bk, _, err := registry.CreateKey(root, batchKeyPath, registry.ALL_ACCESS); err == nil {
+		_ = bk.SetStringValue("MUIVerb", "Chuyển đổi hàng loạt với Kameleo...")
+		_ = bk.SetStringValue("Icon", iconVal)
+		_ = bk.SetStringValue("MultiSelectModel", "Player")
+		_ = bk.Close()
+		if bcmd, _, err := registry.CreateKey(root, batchKeyPath+`\command`, registry.ALL_ACCESS); err == nil {
+			_ = bcmd.SetStringValue("", fmt.Sprintf(`"%s" --batch-ui "%%1"`, absExe))
+			_ = bcmd.Close()
+		}
+	}
+
 	NotifyShellAssocChanged()
 	return nil
 }
@@ -182,6 +197,7 @@ func UnregisterContextMenus() error {
 			basePath := fmt.Sprintf(`Software\Classes\SystemFileAssociations\%s\shell\Kameleo`, ext)
 			_ = deleteKeyRecursive(root, basePath)
 		}
+		_ = deleteKeyRecursive(root, `Software\Classes\*\shell\KameleoBatch`)
 		_ = deleteKeyRecursive(root, `Software\Classes\kameleo`)
 		_ = deleteKeyRecursive(root, `Software\Classes\AppUserModelId\`+AppID)
 	}
