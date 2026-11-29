@@ -1,11 +1,12 @@
 <div align="center">
   <img src="assets/kameleo.svg" alt="Kameleo Logo" width="112" height="112" />
-  <h1>Kameleo</h1>
-  <p><strong>Công cụ chuyển đổi định dạng tệp siêu nhẹ cho Windows 10/11 — bấm chuột phải là xong.</strong></p>
+  <h1>Kameleo (Lite & Pro)</h1>
+  <p><strong>Công cụ chuyển đổi định dạng tệp & AI nhận diện giọng nói siêu nhẹ trên Menu chuột phải Windows 10/11.</strong></p>
   <p>
-    <img src="https://img.shields.io/badge/Platform-Windows%2010%20%7C%2011%20(x64)-0284C7?style=flat-square" alt="Platform" />
+    <img src="https://img.shields.io/badge/Editions-Lite%20%7C%20Pro-0284C7?style=flat-square" alt="Editions" />
+    <img src="https://img.shields.io/badge/Formats-Up%20to%20103%20Supported-0EA5E9?style=flat-square" alt="Formats" />
+    <img src="https://img.shields.io/badge/AI%20Speech--to--Text-whisper.cpp%20Offline-8B5CF6?style=flat-square" alt="Whisper AI" />
     <img src="https://img.shields.io/badge/Go-Pure%20Golang%20(CGO__ENABLED%3D0)-10B981?style=flat-square" alt="Go" />
-    <img src="https://img.shields.io/badge/Idle%20RAM-~2.2%20MB-success?style=flat-square" alt="RAM" />
   </p>
 </div>
 
@@ -13,78 +14,70 @@
 
 ## Giới thiệu
 
-**Kameleo** là tiện ích chuyển đổi định dạng tệp viết bằng **Go (Golang)** thuần, loại bỏ hoàn toàn giao diện cửa sổ nặng nề để tích hợp trực tiếp vào **Menu ngữ cảnh chuột phải của Windows Explorer** và chạy thường trực siêu nhẹ tại **System Tray**.
+**Kameleo** được viết bằng **Go (Golang)** thuần tối ưu tài nguyên, không mở cửa sổ giao diện nặng nề, tích hợp trực tiếp vào **Menu ngữ cảnh chuột phải của Windows Explorer** và chạy ngầm siêu nhẹ (**~2–6 MB RAM**) tại **System Tray**.
 
-### Điểm nổi bật
-- **Siêu nhẹ & Tối ưu RAM/CPU:** Biên dịch với `-ldflags="-H windowsgui -s -w"`, tiến trình System Tray chỉ tiêu thụ **~2–3 MB RAM** khi nghỉ; tiến trình chuyển đổi chạy ngầm xong sẽ **tự thoát ngay để trả lại 100% RAM**.
-- **Ẩn tuyệt đối cửa sổ đen CMD:** Mọi tác vụ ngoại vi (`ffmpeg`, `LibreOffice`, `PowerShell COM`) đều khởi chạy ngầm qua `CREATE_NO_WINDOW` — không bao giờ nháy cửa sổ dòng lệnh.
-- **Điều phối gom lô thông minh (Batch Coalescing):** Khi bôi đen hàng chục tệp cùng lúc trong Explorer, Kameleo tự gom lô qua **Windows Named Pipe**, giới hạn luồng an toàn (`2–4` luồng Media/Ảnh song song, `1` luồng tuần tự cho Office), tự động thêm hậu tố `_1`, `_2` nếu trùng tên và hiển thị **1 thông báo Toast duy nhất** kèm nút **"Mở thư mục"** (tự tô sáng tệp đích).
-- **Thân thiện với cả Windows 10 & Windows 11:** Menu phân tầng theo đúng từng đuôi tệp (`SystemFileAssociations`), kèm nút bật/tắt nhanh **"Menu chuột phải nhanh Win11"** ngay trên System Tray.
+Từ **1 mã nguồn duy nhất**, Kameleo phát hành **2 phiên bản** phù hợp từng nhu cầu sử dụng (dùng chung `AppId` tại `%LOCALAPPDATA%\Kameleo`, không đòi quyền Admin UAC, cho phép cài đè nâng cấp/hạ cấp `Lite ⇄ Pro` mượt mà và tự động dọn sạch Registry cũ):
 
 ---
 
-## Định dạng hỗ trợ
+## So sánh Kameleo Lite vs. Kameleo Pro
 
-| Nhóm tệp | Định dạng đầu vào | Định dạng đầu ra & Chất lượng |
+| Tiêu chí | ⚡ Kameleo Lite (`Kameleo_Lite_Setup.exe`) | 🚀 Kameleo Pro (`Kameleo_Pro_Setup.exe`) |
 | :--- | :--- | :--- |
-| **Video** | `.mp4`, `.mkv`, `.avi`, `.mov`, `.webm` | `mp4` *(H.264 CRF 18 + AAC 320kbps)*, `mp3` *(320kbps)*, `wav` *(Lossless)*, `gif` *(24fps giữ độ phân giải gốc, bảng màu 2 lớp)* |
-| **Audio** | `.mp3`, `.wav`, `.flac`, `.m4a`, `.ogg` | Chuyển đổi qua lại 2 chiều: `mp3` *(320kbps)*, `wav`, `flac` *(Level 8)*, `m4a` *(AAC 320kbps)*, `ogg` *(Vorbis Q9)* |
-| **Hình ảnh** | `.png`, `.jpg`, `.jpeg`, `.webp`, `.heic`, `.bmp`, `.ico` | `png`, `jpg` *(95%, tự xoay chiều EXIF)*, `webp` *(95%)*, `bmp`, `ico` *(đa kích thước 16–256px)*, **PDF từng tệp** & **Gộp nhiều ảnh thành 1 PDF** *(giữ 100% độ phân giải gốc)* |
-| **Tài liệu** | `.docx`, `.xlsx`, `.pptx` | `pdf` *(tự động gọi LibreOffice headless hoặc MS Office COM ẩn có sẵn trên máy)* |
+| **Đối tượng phù hợp** | Người dùng phổ thông cần gọn nhẹ tối đa, nhu cầu hằng ngày | Designer, Editor, Dân văn phòng, Sáng tạo nội dung chuyên sâu |
+| **Thành phần đi kèm** | `Kameleo.exe` (~6 MB) + `ffmpeg.exe` | `Kameleo.exe` + `ffmpeg.exe` + `magick.exe` (ImageMagick Q16-HDRI) |
+| **Cấu trúc Menu chuột phải** | **1 tầng** siêu gọn, bấm 1 chạm là chạy | **2 tầng** (Cơ bản bên ngoài + **`Xem thêm...`** bên trong) |
+| **Số đuôi tệp hỗ trợ** | **21 định dạng** phổ biến nhất | **103 định dạng** đồ sộ tương đương `file-converter.io` |
+| **Hình ảnh** | `.png`, `.jpg`, `.jpeg`, `.webp`, `.heic`, `.bmp`, `.ico` ➔ `JPG, PNG, WebP, PDF, Gộp PDF, Nén nhẹ` | **39 đuôi:** Thêm `.psd`, `.svg`, `.avif`, `.tiff`, `.tga`, `.exr`, `.hdr`, `.dds` & **12 chuẩn RAW máy ảnh** (`.cr2`, `.cr3`, `.nef`, `.arw`, `.dng`, `.orf`, `.rw2`, `.raf`...) + *Xoay 90°, Thu nhỏ 50%* |
+| **Video & Audio** | **10 đuôi** phổ thông ➔ `MP4, MP3, WAV, M4A, GIF, Nén nhẹ` | **42 đuôi** chuyên sâu ➔ Thêm `MKV, WebM, MOV, AVI, WMV, MPEG, FLAC, OGG, AAC, Opus, WMA, AIFF, AC3`, nhạc chuông iPhone `.m4r`, *Tách ảnh bìa, Tắt tiếng video, Nén 720p* |
+| **PDF & Tài liệu** | `.pdf` ➔ **`Word (DOCX)`**; `.docx`, `.xlsx`, `.pptx` ➔ `PDF` | `.pdf` ➔ **`Word (DOCX)`** & **Ảnh** (`PNG, JPG, WebP, TIFF` 200 DPI không cần Ghostscript); `.doc, .rtf, .odt, .xls, .ods, .ppt, .odp`, **Markdown GFM** (`.md`), `.html`, `.csv ⇄ .xlsx`, *Xuất slide sang ảnh* |
+| **Phụ đề phim** | — | `.srt`, `.vtt`, `.ass`, `.ssa`, `.sub` ➔ đổi qua lại & *Lọc lấy lời thoại `.txt`* |
+| **AI Nhận diện giọng nói (`whisper.cpp` Offline)** | — | **Có sẵn** (tự tải model ở lần dùng đầu tiên):<br>• `Tạo phụ đề có mốc thời gian (SRT)` (`--to srt`)<br>• `Ghi chép toàn bộ lời thoại (TXT)` (`--to txt`, văn bản liền mạch chuẩn UTF-8)<br>• Đổi model `Base / Small Q5 / Turbo Q5` ngay trên System Tray |
+| **Cài đặt sâu & Custom Presets** | **Có đầy đủ** (Web UI nhúng sẵn mở qua `msedge --app`, chỉnh CRF/Bitrate/Chất lượng ảnh & tự tạo nút Preset riêng trên Menu chuột phải) | **Có đầy đủ** (Mở khóa toàn bộ định dạng chuyên sâu AVIF, MKV, WebM, Opus, M4R... trong trình tạo Preset) |
+
+---
+
+## Cài đặt sâu & Tạo Preset riêng (Custom Presets)
+
+Nhấp chuột phải vào biểu tượng **Kameleo** ở khay hệ thống (System Tray) ➔ chọn **"Cài đặt & Tùy chỉnh..."** (hoặc chạy `Kameleo.exe --settings`):
+- Mở giao diện chuẩn **Windows 11 Dark/Light mode** ngay trong cửa sổ ứng dụng (`msedge --app`), tự động tắt server nội bộ để giải phóng 100% RAM ngay khi đóng cửa sổ.
+- **Tab 1 — Thông số mặc định:** Tùy chỉnh thanh kéo CRF Video (`18–32`), độ phân giải tối đa (`Giữ nguyên / 1080p / 720p`), Bitrate MP3 (`128 / 192 / 320 kbps`), chất lượng & khổ ảnh tối đa, thư mục lưu cố định và tùy chọn đưa tệp gốc vào Thùng rác sau khi chuyển đổi.
+- **Tab 2 — Preset tùy chỉnh:** Tự tạo các nút chuyển đổi riêng (ví dụ: *"Video gửi Zalo 720p"*, *"Ảnh đăng web 1080px WebP"*) và bấm **Lưu & Áp dụng** để cập nhật tức thì lên Menu chuột phải Windows (`--preset "<tên_preset>"`) lưu tại `%LOCALAPPDATA%\Kameleo\config.json`.
 
 ---
 
 ## Cài đặt nhanh (Dành cho người dùng)
 
-Bạn không cần cài đặt thêm bất kỳ phần mềm phụ trợ nào (FFmpeg đã được đóng gói sẵn bên trong bộ cài):
+1. Truy cập mục [**Releases**](../../releases) của kho mã nguồn này.
+2. Tải phiên bản phù hợp nhu cầu:
+   - **`Kameleo_Lite_Setup.exe`** — Gọn nhẹ cho nhu cầu cơ bản hằng ngày.
+   - **`Kameleo_Pro_Setup.exe`** — Trọn bộ 100+ định dạng, ảnh RAW/PSD/PDF & AI tạo phụ đề.
+3. Mở tệp Setup để cài đặt vào `%LOCALAPPDATA%\Kameleo` (không cần quyền Admin).
+4. Nhấp **chuột phải** vào tệp bất kỳ trong Windows Explorer ➔ **Kameleo** ➔ chọn định dạng đích.
 
-1. Truy cập mục [**Releases**](../../releases) ở thanh bên phải kho mã nguồn này.
-2. Tải tệp **`Kameleo_Setup.exe`** ở phiên bản mới nhất.
-3. Chạy `Kameleo_Setup.exe` để hoàn tất cài đặt.
-4. Bấm **chuột phải** vào bất kỳ tệp Video, Audio, Hình ảnh hoặc Tài liệu Office nào ➔ chọn **Kameleo — Chuyển đổi sang** ➔ chọn định dạng mong muốn.
-
-> **Mẹo trên Windows 11:** Nhấp chuột phải vào biểu tượng **Kameleo** ở khay hệ thống (System Tray) và bật **"Menu chuột phải nhanh Win11"** nếu bạn muốn menu Kameleo hiện ngay ở tầng đầu tiên mà không cần bấm *Show more options* (`Shift + F10`).
+> **Mẹo cho Windows 11:** Nhấp chuột phải vào biểu tượng **Kameleo** ở khay hệ thống (System Tray) và tích chọn **"Menu chuột phải nhanh Win11"** để menu hiện ngay lập tức ở tầng đầu tiên.
 
 ---
 
 ## Tự biên dịch từ mã nguồn (Build from Source)
 
-### 1. Yêu cầu môi trường
+### Yêu cầu môi trường
 - **Hệ điều hành:** Windows 10 / Windows 11 (64-bit)
-- **Go:** Phiên bản `1.22+` ([go.dev/dl](https://go.dev/dl/))
-- **Inno Setup 6:** Dùng để đóng gói bộ cài `Kameleo_Setup.exe` ([jrsoftware.org](https://jrsoftware.org/isdl.php))
-- **FFmpeg Essentials:** Tải `ffmpeg-release-essentials.zip` từ [gyan.dev](https://www.gyan.dev/ffmpeg/builds/), giải nén lấy tệp `ffmpeg.exe` và đặt vào thư mục `bin/ffmpeg.exe`.
+- **Go:** `1.22+` ([go.dev/dl](https://go.dev/dl/))
+- **Inno Setup 6:** ([jrsoftware.org](https://jrsoftware.org/isdl.php))
 
-### 2. Các bước biên dịch
-
-```powershell
-# 1. Clone kho mã nguồn
-git clone https://github.com/00zinn/Kameleo.git
-cd Kameleo
-
-# 2. Đặt tệp ffmpeg.exe vào thư mục bin/
-#    Đường dẫn yêu cầu: .\bin\ffmpeg.exe
-
-# 3. Chạy kịch bản tự động tạo Icon, nhúng PE Resource (.syso), build .exe và đóng gói Setup
-powershell -ExecutionPolicy Bypass -File .\build.ps1
-```
-
-Sau khi hoàn tất, sản phẩm nằm trong thư mục `dist/`:
-- `dist\Kameleo.exe` — Tệp thực thi chính siêu nhẹ.
-- `dist\Kameleo_Setup.exe` — Bộ cài đặt Offline hoàn chỉnh.
-
-### 3. Sử dụng qua dòng lệnh (CLI)
+### Các lệnh Build theo từng phiên bản (`build.ps1`)
+Kịch bản `build.ps1` tự động kiểm tra/tải công cụ Portable cần thiết vào `bin/`, tự sinh cả `installer_lite.iss` và `installer_pro.iss`, chạy kiểm thử `go test ./...` và xuất bộ cài vào thư mục `Output/`:
 
 ```powershell
-# Chạy biểu tượng ở khay hệ thống (mặc định khi mở không tham số)
-Kameleo.exe --tray
+# Build đồng thời cả 2 bản Lite & Pro (mặc định)
+powershell -ExecutionPolicy Bypass -File .\build.ps1 -Edition all
 
-# Chuyển đổi tệp ngầm từ CLI
-Kameleo.exe --input "D:\Media\video.mkv" --to mp4
+# Chỉ build bản Lite -> Output\Kameleo_Lite_Setup.exe
+powershell -ExecutionPolicy Bypass -File .\build.ps1 -Edition lite
 
-# Quản lý Menu ngữ cảnh chuột phải Windows
-Kameleo.exe --register-menu
-Kameleo.exe --unregister-menu
+# Chỉ build bản Pro  -> Output\Kameleo_Pro_Setup.exe
+powershell -ExecutionPolicy Bypass -File .\build.ps1 -Edition pro
 ```
 
 ---
@@ -94,21 +87,24 @@ Kameleo.exe --unregister-menu
 ```text
 Kameleo/
 ├── assets/                 # Biểu tượng gốc kameleo.svg, icon đa cỡ, manifest DPI & go:embed
-├── bin/                    # Nơi đặt ffmpeg.exe khi đóng gói (được loại trừ khỏi Git)
+├── bin/                    # Chứa ffmpeg.exe & magick.exe Portable (được loại trừ khỏi Git)
 ├── cmd/
-│   ├── genicon/            # Công cụ kết xuất vector kameleo.svg -> .png & .ico đa độ phân giải
-│   └── kameleo/            # Điểm vào chính của ứng dụng (CLI & System Tray)
+│   ├── genicon/            # Kết xuất vector kameleo.svg -> kameleo.png & kameleo.ico
+│   ├── geniss/             # Tự động sinh installer_lite.iss & installer_pro.iss (dùng chung AppId)
+│   └── kameleo/            # Điểm vào chính (nhận cờ biên dịch -X main.Edition=lite|pro)
 ├── installer/
-│   └── Kameleo.iss         # Kịch bản đóng gói bộ cài Inno Setup 6 (LZMA2/ultra64)
+│   ├── installer_lite.iss  # Kịch bản Inno Setup bản Lite (20 đuôi tệp, Menu 1 tầng)
+│   └── installer_pro.iss   # Kịch bản Inno Setup bản Pro (103 đuôi tệp, Menu 2 tầng + AI)
 ├── internal/
 │   ├── batch/              # Điều phối gom lô đa tệp qua Windows Named Pipe
-│   ├── converter/          # Lõi chuyển đổi Media, Ảnh, ICO, EXIF, PDF & Office COM/LibreOffice
-│   ├── formats/            # Định nghĩa ma trận định dạng & nhãn Menu chuột phải
-│   ├── logger/             # Ghi nhận nhật ký xoay vòng tại %LOCALAPPDATA%\Kameleo
-│   ├── notify/             # Thông báo Windows Toast kèm callback mở thư mục chọn sẵn tệp
-│   ├── tray/               # Tiến trình System Tray siêu nhẹ (< 3 MB Private Working Set)
-│   └── winreg/             # Quản lý Registry Context Menu, Autostart, URL Protocol & Win11 Menu
-└── build.ps1               # Kịch bản tự động hóa toàn bộ quy trình Build & Packaging
+│   ├── converter/          # Lõi chuyển đổi Media, Ảnh/RAW/PSD, PDF->Ảnh, Phụ đề, Tài liệu & AI STT
+│   ├── formats/            # Định nghĩa ma trận định dạng theo từng Edition (Lite & Pro)
+│   ├── logger/             # Nhật ký xoay vòng tại %LOCALAPPDATA%\Kameleo
+│   ├── notify/             # Thông báo Windows Toast kèm nút mở thư mục tô sáng tệp đích
+│   ├── tray/               # Tiến trình System Tray siêu nhẹ (nhận diện Lite / Pro)
+│   ├── whisper/            # Tải tự động lần đầu & quản lý mô hình whisper.cpp offline
+│   └── winreg/             # Quản lý Registry đồng bộ, tự dọn sạch khi chuyển đổi Lite <-> Pro
+└── build.ps1               # Kịch bản tự động hóa Build (-Edition lite | pro | all)
 ```
 
 ## Giấy phép

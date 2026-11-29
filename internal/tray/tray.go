@@ -1,6 +1,7 @@
 package tray
 
 import (
+	"fmt"
 	"os"
 	"os/exec"
 	"runtime"
@@ -13,16 +14,18 @@ import (
 	"golang.org/x/sys/windows"
 
 	"kameleo/assets"
+	"kameleo/internal/formats"
 	"kameleo/internal/logger"
 	"kameleo/internal/notify"
+	"kameleo/internal/settings"
 	"kameleo/internal/winreg"
 )
 
 var (
-	kernel32                    = windows.NewLazySystemDLL("kernel32.dll")
-	procEmptyWorkingSet         = kernel32.NewProc("K32EmptyWorkingSet")
-	procSetProcessWorkingSetSz  = kernel32.NewProc("SetProcessWorkingSetSize")
-	procGetCurrentProcess       = kernel32.NewProc("GetCurrentProcess")
+	kernel32                   = windows.NewLazySystemDLL("kernel32.dll")
+	procEmptyWorkingSet        = kernel32.NewProc("K32EmptyWorkingSet")
+	procSetProcessWorkingSetSz = kernel32.NewProc("SetProcessWorkingSetSize")
+	procGetCurrentProcess      = kernel32.NewProc("GetCurrentProcess")
 )
 
 func trimMemoryWorkingSet() {
@@ -50,9 +53,8 @@ func singleInstanceMutexName() string {
 	return `Local\KameleoTraySingleInstance_` + user
 }
 
-// Run starts the ultra-lightweight Kameleo System Tray daemon (<15MB RAM).
+// Run starts the ultra-lightweight Kameleo System Tray daemon (<10MB RAM).
 func Run(exePath, iconPngPath string) {
-	// Ensure single tray instance per logged-in user
 	mPtr, _ := syscall.UTF16PtrFromString(singleInstanceMutexName())
 	hMutex, err := windows.CreateMutex(nil, true, mPtr)
 	if err != nil {
@@ -70,7 +72,6 @@ func Run(exePath, iconPngPath string) {
 		}
 	}()
 
-	// Aggressive Go runtime tuning for minimal idle memory footprint (<10MB RAM)
 	runtime.GOMAXPROCS(1)
 	debug.SetGCPercent(30)
 	debug.SetMemoryLimit(8 * 1024 * 1024)
@@ -85,17 +86,46 @@ func Run(exePath, iconPngPath string) {
 }
 
 func onReady(exePath, iconPngPath string) {
-	systray.SetIcon(assets.IconICO)
-	systray.SetTitle("Kameleo")
-	systray.SetTooltip("Kameleo — Chuyển đổi định dạng tệp siêu nhẹ (Sẵn sàng)")
+	isPro := formats.IsPro()
+	editionTitle := "Kameleo Lite"
+	tooltip := "Kameleo Lite — Chuyển đổi định dạng tệp siêu nhẹ (Sẵn sàng)"
+	if isPro {
+		editionTitle = "Kameleo Pro"
+		tooltip = "Kameleo Pro — Chuyển đổi 100+ định dạng & AI Phụ đề (Sẵn sàng)"
+	}
 
-	mStatus := systray.AddMenuItem("● Trạng thái: Sẵn sàng", "Kameleo đang trực sẵn trên Menu chuột phải")
+	systray.SetIcon(assets.IconICO)
+	systray.SetTitle(editionTitle)
+	systray.SetTooltip(tooltip)
+
+	mStatus := systray.AddMenuItem(fmt.Sprintf("● %s: Sẵn sàng", editionTitle), "Kameleo đang trực sẵn trên Menu chuột phải")
 	mStatus.Disable()
 
 	systray.AddSeparator()
 
+	var mAutoStart *systray.MenuItem
+
+	mSettings := systray.AddMenuItem("Cài đặt & Tùy chỉnh...", "Mở giao diện tùy chỉnh chất lượng mặc định & tạo Preset Menu chuột phải")
+	mSettings.Click(func() {
+		go func() {
+			_ = settings.Open(exePath, func(enabled bool) {
+				if mAutoStart != nil {
+					if enabled {
+						mAutoStart.Check()
+					} else {
+						mAutoStart.Uncheck()
+					}
+				}
+			}, func() {
+				trimMemoryWorkingSet()
+			}, false)
+		}()
+	})
+
+	systray.AddSeparator()
+
 	autoEnabled := winreg.IsAutoStartEnabled()
-	mAutoStart := systray.AddMenuItemCheckbox(
+	mAutoStart = systray.AddMenuItemCheckbox(
 		"Khởi động cùng Windows",
 		"Tự động mở biểu tượng Kameleo khi đăng nhập Windows",
 		autoEnabled,
@@ -129,13 +159,17 @@ func onReady(exePath, iconPngPath string) {
 			}
 			if next {
 				mWin11.Check()
-				notify.SendToast("Kameleo", "Đã bật Menu chuột phải nhanh trên Windows 11.", iconPngPath, "", "")
+				notify.SendToast(editionTitle, "Đã bật Menu chuột phải nhanh trên Windows 11.", iconPngPath, "", "")
 			} else {
 				mWin11.Uncheck()
-				notify.SendToast("Kameleo", "Đã khôi phục Menu chuột phải mặc định của Windows 11.", iconPngPath, "", "")
+				notify.SendToast(editionTitle, "Đã khôi phục Menu chuột phải mặc định của Windows 11.", iconPngPath, "", "")
 			}
 			trimMemoryWorkingSet()
 		})
+	}
+
+	if isPro {
+		attachProTrayMenu(iconPngPath)
 	}
 
 	systray.AddSeparator()
@@ -145,7 +179,7 @@ func onReady(exePath, iconPngPath string) {
 		if err := winreg.RegisterContextMenus(exePath); err != nil {
 			_ = winreg.RunElevatedRegisterMenu(exePath)
 		}
-		notify.SendToast("Kameleo", "Đã làm mới Menu ngữ cảnh chuột phải thành công.", iconPngPath, "", "")
+		notify.SendToast(editionTitle, "Đã làm mới Menu ngữ cảnh chuột phải thành công.", iconPngPath, "", "")
 		trimMemoryWorkingSet()
 	})
 
@@ -165,9 +199,8 @@ func onReady(exePath, iconPngPath string) {
 		systray.Quit()
 	})
 
-	logger.Info("Kameleo System Tray đã sẵn sàng.")
+	logger.Info("%s System Tray đã sẵn sàng.", editionTitle)
 
-	// Trim working set right after initialization and periodically while idle
 	go func() {
 		time.Sleep(500 * time.Millisecond)
 		trimMemoryWorkingSet()

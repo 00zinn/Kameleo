@@ -9,12 +9,12 @@
 *.tar.gz
 *.msi
 
-# Build outputs & bundled binaries
+# Build outputs & bundled portable tools (FFmpeg + ImageMagick)
 dist/
 Output/
 build/
-bin/ffmpeg.exe
-bin/ffprobe.exe
+bin/*
+!bin/.gitkeep
 
 # Go build/test artifacts
 *.test

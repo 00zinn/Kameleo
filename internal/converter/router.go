@@ -5,11 +5,13 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 
+	"kameleo/assets"
 	"kameleo/internal/formats"
 )
 
-// ConvertSingle dispatches a single input file conversion to the appropriate engine.
+// ConvertSingle dispatches any of the 100+ supported input extensions, Quick Actions, and AI Speech-to-Text jobs.
 func ConvertSingle(ctx context.Context, inputPath, rawTarget string) (string, error) {
 	absIn, err := filepath.Abs(inputPath)
 	if err != nil {
@@ -31,28 +33,69 @@ func ConvertSingle(ctx context.Context, inputPath, rawTarget string) (string, er
 	}
 
 	switch spec.Category {
-	case formats.CatVideo:
-		switch target {
-		case "mp4", "mp3", "wav", "gif":
-			return ConvertMedia(ctx, absIn, target)
-		}
-	case formats.CatAudio:
-		switch target {
-		case "mp3", "wav", "flac", "m4a", "ogg":
-			return ConvertMedia(ctx, absIn, target)
-		}
 	case formats.CatImage:
 		switch target {
-		case "png", "jpg", "webp", "bmp", "ico", "pdf":
+		case "jpg", "png", "webp", "avif", "ico", "tiff", "bmp", "tga", "gif", "psd", "svg", "pdf",
+			"img_compress", "img_rot_left", "img_rot_right", "img_scale_50":
 			return ConvertImage(ctx, absIn, target)
 		}
-	case formats.CatDocument:
-		if target == "pdf" {
-			return ConvertDocumentToPDF(ctx, absIn)
+
+	case formats.CatVideo:
+		switch target {
+		case "srt", "txt":
+			return ConvertSpeechToText(ctx, absIn, target, assets.EnsureCachedIconPNG())
+		case "mp4", "mkv", "webm", "mov", "avi", "wmv", "mpeg", "gif",
+			"mp3", "wav", "flac", "m4a", "ogg", "aac", "opus",
+			"vid_compress", "vid_cover", "vid_mute", "vid_720p":
+			return ConvertMedia(ctx, absIn, target)
+		}
+
+	case formats.CatAudio:
+		switch target {
+		case "srt", "txt":
+			return ConvertSpeechToText(ctx, absIn, target, assets.EnsureCachedIconPNG())
+		case "mp3", "wav", "m4a", "flac", "ogg", "aac", "opus", "wma", "aiff", "ac3", "m4r", "aud_mp3_128":
+			return ConvertMedia(ctx, absIn, target)
+		}
+
+	case formats.CatPDF:
+		if target == "docx" {
+			return ConvertPDFToDOCX(ctx, absIn)
+		}
+		if strings.HasPrefix(target, "pdf_to_") {
+			imgExt := strings.TrimPrefix(target, "pdf_to_")
+			return ConvertPDFToImages(ctx, absIn, imgExt)
+		}
+		if target == "png" || target == "jpg" || target == "webp" || target == "tiff" {
+			return ConvertPDFToImages(ctx, absIn, target)
+		}
+
+	case formats.CatDocText:
+		switch target {
+		case "pdf", "docx", "txt", "html":
+			return ConvertDocument(ctx, absIn, target)
+		}
+
+	case formats.CatDocSheet:
+		switch target {
+		case "pdf", "xlsx", "csv":
+			return ConvertDocument(ctx, absIn, target)
+		}
+
+	case formats.CatDocSlide:
+		switch target {
+		case "pdf", "pptx", "pres_to_png", "pres_to_jpg":
+			return ConvertDocument(ctx, absIn, target)
+		}
+
+	case formats.CatSubtitle:
+		switch target {
+		case "srt", "vtt", "ass", "sub_txt":
+			return ConvertSubtitle(ctx, absIn, target)
 		}
 	}
 
-	return "", fmt.Errorf("không hỗ trợ chuyển từ %s sang %s", spec.Ext, target)
+	return "", fmt.Errorf("không hỗ trợ thao tác '%s' cho tệp %s", target, spec.Ext)
 }
 
 // ConvertMergeImagesToPDF merges multiple image paths into one multi-page PDF at full resolution.

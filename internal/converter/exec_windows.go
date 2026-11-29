@@ -21,14 +21,14 @@ func HiddenCommandContext(ctx context.Context, name string, args ...string) *exe
 	return cmd
 }
 
-// FindFFmpeg locates bundled bin/ffmpeg.exe next to Kameleo.exe, falling back to PATH.
-func FindFFmpeg() (string, error) {
+func findBundledTool(exeName string) (string, error) {
 	if exePath, err := os.Executable(); err == nil {
 		exeDir := filepath.Dir(exePath)
 		candidates := []string{
-			filepath.Join(exeDir, "bin", "ffmpeg.exe"),
-			filepath.Join(exeDir, "ffmpeg.exe"),
-			filepath.Join(exeDir, "..", "bin", "ffmpeg.exe"),
+			filepath.Join(exeDir, "bin", exeName),
+			filepath.Join(exeDir, exeName),
+			filepath.Join(exeDir, "..", "bin", exeName),
+			filepath.Join(exeDir, "..", "..", "bin", exeName),
 		}
 		for _, c := range candidates {
 			if st, err := os.Stat(c); err == nil && !st.IsDir() {
@@ -37,13 +37,42 @@ func FindFFmpeg() (string, error) {
 		}
 	}
 	if cwd, err := os.Getwd(); err == nil {
-		c := filepath.Join(cwd, "bin", "ffmpeg.exe")
-		if st, err := os.Stat(c); err == nil && !st.IsDir() {
-			return c, nil
+		for _, rel := range []string{
+			filepath.Join(cwd, "bin", exeName),
+			filepath.Join(cwd, "..", "..", "bin", exeName),
+		} {
+			if st, err := os.Stat(rel); err == nil && !st.IsDir() {
+				return filepath.Clean(rel), nil
+			}
 		}
 	}
-	if p, err := exec.LookPath("ffmpeg.exe"); err == nil {
+	if p, err := exec.LookPath(exeName); err == nil {
 		return p, nil
 	}
-	return "", fmt.Errorf("không tìm thấy bin/ffmpeg.exe đi kèm Kameleo")
+	return "", fmt.Errorf("không tìm thấy công cụ %s trong thư mục bin/ của Kameleo", exeName)
+}
+
+// FindFFmpeg locates bundled bin/ffmpeg.exe next to Kameleo.exe, falling back to PATH.
+func FindFFmpeg() (string, error) {
+	return findBundledTool("ffmpeg.exe")
+}
+
+// FindMagick locates bundled bin/magick.exe (ImageMagick Portable) next to Kameleo.exe, falling back to PATH.
+func FindMagick() (string, error) {
+	return findBundledTool("magick.exe")
+}
+
+// HiddenMagickCommand builds a hidden ImageMagick command with MAGICK_HOME / MAGICK_CONFIGURE_PATH set to its portable directory.
+func HiddenMagickCommand(ctx context.Context, args ...string) (*exec.Cmd, error) {
+	magickPath, err := FindMagick()
+	if err != nil {
+		return nil, err
+	}
+	magickDir := filepath.Dir(magickPath)
+	cmd := HiddenCommandContext(ctx, magickPath, args...)
+	cmd.Env = append(os.Environ(),
+		"MAGICK_HOME="+magickDir,
+		"MAGICK_CONFIGURE_PATH="+magickDir,
+	)
+	return cmd, nil
 }

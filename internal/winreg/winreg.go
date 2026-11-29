@@ -13,6 +13,7 @@ import (
 	"golang.org/x/sys/windows"
 	"golang.org/x/sys/windows/registry"
 
+	"kameleo/internal/config"
 	"kameleo/internal/formats"
 )
 
@@ -29,7 +30,7 @@ var (
 	procRtlGetVersion  = ntdll.NewProc("RtlGetNtVersionNumbers")
 )
 
-// NotifyShellAssocChanged tells Windows Explorer to refresh context menu & file associations immediately.
+// NotifyShellAssocChanged tells Windows Explorer to refresh context menus & file associations immediately.
 func NotifyShellAssocChanged() {
 	const (
 		shcneAssocChanged = 0x08000000
@@ -53,55 +54,76 @@ func IsWindows11() bool {
 	return major >= 10 && build >= 22000
 }
 
-// RegisterContextMenus writes cascading Kameleo right-click menus for every supported file extension.
-// Tries HKLM first (system-wide, 100% reliable for SystemFileAssociations), falling back to HKCU if unprivileged.
+// RegisterContextMenus wipes all stale Kameleo context-menu keys across all 103 known extensions first
+// (preventing conflicts when upgrading Lite -> Pro or downgrading Pro -> Lite), then registers the active edition's menus.
 func RegisterContextMenus(exePath string) error {
 	absExe, err := filepath.Abs(exePath)
 	if err != nil {
 		return err
 	}
-	root := registry.LOCAL_MACHINE
-	if testKey, _, err := registry.CreateKey(registry.LOCAL_MACHINE, `Software\Classes\SystemFileAssociations\.mp4\shell\Kameleo`, registry.SET_VALUE); err == nil {
-		_ = testKey.Close()
-	} else {
-		root = registry.CURRENT_USER
+	root := registry.CURRENT_USER
+	iconVal := fmt.Sprintf(`"%s",0`, absExe)
+	cfg := config.Load()
+
+	// Sweep all known extensions across both HKCU and HKLM so switching Pro <-> Lite leaves zero stale menus
+	for _, ext := range formats.AllKnownExtensions() {
+		oldPath := fmt.Sprintf(`Software\Classes\SystemFileAssociations\%s\shell\Kameleo`, ext)
+		_ = deleteKeyRecursive(root, oldPath)
+		_ = deleteKeyRecursive(registry.LOCAL_MACHINE, oldPath)
 	}
 
-	iconVal := fmt.Sprintf(`"%s",0`, absExe)
+	menuTitle := "Kameleo — Chuyển đổi nhanh"
+	if formats.IsPro() {
+		menuTitle = "Kameleo — Chuyển đổi"
+	}
 
 	for _, spec := range formats.AllSpecs() {
 		basePath := fmt.Sprintf(`Software\Classes\SystemFileAssociations\%s\shell\Kameleo`, spec.Ext)
-		_ = deleteKeyRecursive(root, basePath)
 
 		k, _, err := registry.CreateKey(root, basePath, registry.ALL_ACCESS)
 		if err != nil {
 			return fmt.Errorf("không thể tạo khóa Registry %s: %w", basePath, err)
 		}
-		_ = k.SetStringValue("MUIVerb", "Kameleo — Chuyển đổi sang")
+		_ = k.SetStringValue("MUIVerb", menuTitle)
 		_ = k.SetStringValue("Icon", iconVal)
 		_ = k.SetStringValue("SubCommands", "")
 		_ = k.Close()
 
-		for idx, target := range spec.Targets {
+		// Tier 1a: Standard Primary targets
+		for idx, target := range spec.Primary {
 			subKeyPath := fmt.Sprintf(`%s\shell\%02d_%s`, basePath, idx+1, target.To)
-			sk, _, err := registry.CreateKey(root, subKeyPath, registry.ALL_ACCESS)
-			if err != nil {
+			if err := writeMenuVerb(root, subKeyPath, absExe, target); err != nil {
 				return err
 			}
-			_ = sk.SetStringValue("MUIVerb", target.Label)
-			// Add native separator line right above PDF options in Image menu
-			if spec.Category == formats.CatImage && target.To == "pdf" {
-				_ = sk.SetDWordValue("CommandFlags", 0x20) // ECF_SEPARATORBEFORE
-			}
-			_ = sk.Close()
+		}
 
-			cmdKey, _, err := registry.CreateKey(root, subKeyPath+`\command`, registry.ALL_ACCESS)
+		// Tier 1b: User Custom Presets (placed at the bottom of Primary menu, right above "Xem thêm...")
+		customPresets := cfg.PresetsForCategory(string(spec.Category))
+		for pIdx, cp := range customPresets {
+			subKeyPath := fmt.Sprintf(`%s\shell\50_preset_%02d`, basePath, pIdx+1)
+			if err := writePresetVerb(root, subKeyPath, absExe, cp, pIdx == 0); err != nil {
+				return err
+			}
+		}
+
+		// Tier 2: Nested "Xem thêm..." submenu
+		if len(spec.More) > 0 {
+			morePath := basePath + `\shell\99_more`
+			mk, _, err := registry.CreateKey(root, morePath, registry.ALL_ACCESS)
 			if err != nil {
 				return err
 			}
-			cmdStr := fmt.Sprintf(`"%s" --input "%%1" --to %s`, absExe, target.To)
-			_ = cmdKey.SetStringValue("", cmdStr)
-			_ = cmdKey.Close()
+			_ = mk.SetStringValue("MUIVerb", "Xem thêm...")
+			_ = mk.SetStringValue("SubCommands", "")
+			_ = mk.SetDWordValue("CommandFlags", 0x20) // ECF_SEPARATORBEFORE
+			_ = mk.Close()
+
+			for j, moreTarget := range spec.More {
+				subKeyPath := fmt.Sprintf(`%s\shell\%02d_%s`, morePath, j+1, moreTarget.To)
+				if err := writeMenuVerb(root, subKeyPath, absExe, moreTarget); err != nil {
+					return err
+				}
+			}
 		}
 	}
 
@@ -109,11 +131,55 @@ func RegisterContextMenus(exePath string) error {
 	return nil
 }
 
-// UnregisterContextMenus removes all Kameleo context menu keys, URL protocol, and AppUserModelId.
+func writeMenuVerb(root registry.Key, subKeyPath, absExe string, target formats.TargetOption) error {
+	sk, _, err := registry.CreateKey(root, subKeyPath, registry.ALL_ACCESS)
+	if err != nil {
+		return err
+	}
+	_ = sk.SetStringValue("MUIVerb", target.Label)
+	if target.SeparatorBefore {
+		_ = sk.SetDWordValue("CommandFlags", 0x20)
+	}
+	_ = sk.Close()
+
+	cmdKey, _, err := registry.CreateKey(root, subKeyPath+`\command`, registry.ALL_ACCESS)
+	if err != nil {
+		return err
+	}
+	cmdStr := fmt.Sprintf(`"%s" --input "%%1" --to %s`, absExe, target.To)
+	_ = cmdKey.SetStringValue("", cmdStr)
+	_ = cmdKey.Close()
+	return nil
+}
+
+func writePresetVerb(root registry.Key, subKeyPath, absExe string, cp config.CustomPreset, addSeparator bool) error {
+	sk, _, err := registry.CreateKey(root, subKeyPath, registry.ALL_ACCESS)
+	if err != nil {
+		return err
+	}
+	_ = sk.SetStringValue("MUIVerb", cp.Name)
+	if addSeparator {
+		_ = sk.SetDWordValue("CommandFlags", 0x20)
+	}
+	_ = sk.Close()
+
+	cmdKey, _, err := registry.CreateKey(root, subKeyPath+`\command`, registry.ALL_ACCESS)
+	if err != nil {
+		return err
+	}
+	safeName := strings.ReplaceAll(cp.Name, `"`, `'`)
+	cmdStr := fmt.Sprintf(`"%s" --input "%%1" --preset "%s"`, absExe, safeName)
+	_ = cmdKey.SetStringValue("", cmdStr)
+	_ = cmdKey.Close()
+	return nil
+}
+
+// UnregisterContextMenus removes 100% of Kameleo context menu keys across both HKCU and HKLM
+// for every known Lite & Pro extension, plus kameleo:// protocol, AppUserModelId, and Autostart.
 func UnregisterContextMenus() error {
-	for _, root := range []registry.Key{registry.LOCAL_MACHINE, registry.CURRENT_USER} {
-		for _, spec := range formats.AllSpecs() {
-			basePath := fmt.Sprintf(`Software\Classes\SystemFileAssociations\%s\shell\Kameleo`, spec.Ext)
+	for _, root := range []registry.Key{registry.CURRENT_USER, registry.LOCAL_MACHINE} {
+		for _, ext := range formats.AllKnownExtensions() {
+			basePath := fmt.Sprintf(`Software\Classes\SystemFileAssociations\%s\shell\Kameleo`, ext)
 			_ = deleteKeyRecursive(root, basePath)
 		}
 		_ = deleteKeyRecursive(root, `Software\Classes\kameleo`)
@@ -141,14 +207,13 @@ func deleteKeyRecursive(root registry.Key, keyPath string) error {
 }
 
 // EnsureUserIntegration registers HKCU kameleo:// protocol (for Toast "Mở thư mục" button)
-// and AppUserModelId (for branded Windows 10/11 Toast notifications). Requires zero admin rights.
+// and AppUserModelId (for branded Windows 10/11 Toast notifications).
 func EnsureUserIntegration(exePath, iconPngPath string) {
 	absExe, err := filepath.Abs(exePath)
 	if err != nil {
 		return
 	}
 
-	// 1. Custom URL protocol kameleo://
 	if pk, _, err := registry.CreateKey(registry.CURRENT_USER, `Software\Classes\kameleo`, registry.ALL_ACCESS); err == nil {
 		_ = pk.SetStringValue("", "URL:Kameleo Action Protocol")
 		_ = pk.SetStringValue("URL Protocol", "")
@@ -159,7 +224,6 @@ func EnsureUserIntegration(exePath, iconPngPath string) {
 		_ = ck.Close()
 	}
 
-	// 2. Branded AUMID for Windows 10/11 Toast Notifications
 	if ak, _, err := registry.CreateKey(registry.CURRENT_USER, `Software\Classes\AppUserModelId\`+AppID, registry.ALL_ACCESS); err == nil {
 		_ = ak.SetStringValue("DisplayName", "Kameleo")
 		if iconPngPath != "" {
@@ -170,8 +234,11 @@ func EnsureUserIntegration(exePath, iconPngPath string) {
 	}
 }
 
-// BuildSelectURI creates a kameleo:// URI that opens Explorer and highlights filePath.
+// BuildSelectURI creates a kameleo:// URI that opens Explorer and highlights filePath (or opens folder if directory).
 func BuildSelectURI(filePath string) string {
+	if st, err := os.Stat(filePath); err == nil && st.IsDir() {
+		return BuildFolderURI(filePath)
+	}
 	return "kameleo://select?path=" + url.QueryEscape(filePath)
 }
 
@@ -195,9 +262,12 @@ func HandleProtocolURI(rawURI string) {
 
 	switch action {
 	case "select":
-		if _, err := os.Stat(clean); err == nil {
-			cmd := exec.Command("explorer.exe", "/select,"+clean)
-			_ = cmd.Start()
+		if st, err := os.Stat(clean); err == nil {
+			if st.IsDir() {
+				_ = exec.Command("explorer.exe", clean).Start()
+				return
+			}
+			_ = exec.Command("explorer.exe", "/select,"+clean).Start()
 			return
 		}
 		dir := filepath.Dir(clean)
@@ -290,7 +360,7 @@ func SetWin11ClassicMenu(enable bool, restartExplorer bool) error {
 	return nil
 }
 
-// RunElevatedRegisterMenu triggers UAC elevation to run Kameleo.exe --register-menu if current process lacks HKLM access.
+// RunElevatedRegisterMenu triggers UAC elevation as a fallback if needed.
 func RunElevatedRegisterMenu(exePath string) error {
 	verbPtr, _ := syscall.UTF16PtrFromString("runas")
 	exePtr, _ := syscall.UTF16PtrFromString(exePath)

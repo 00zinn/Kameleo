@@ -1,0 +1,1 @@
+# Place ffmpeg.exe and ImageMagick portable (magick.exe + *.xml + sRGB.icc) here, or run ..\build.ps1 to download automatically.

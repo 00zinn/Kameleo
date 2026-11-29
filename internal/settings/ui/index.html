@@ -1,0 +1,806 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Kameleo — Cài đặt & Tùy chỉnh</title>
+<style>
+  :root {
+    --bg: #f3f4f6;
+    --surface: #ffffff;
+    --surface-2: #f8fafc;
+    --border: #e2e8f0;
+    --text: #0f172a;
+    --text-muted: #64748b;
+    --accent: #0ea5e9;
+    --accent-2: #10b981;
+    --accent-hover: #0284c7;
+    --danger: #ef4444;
+    --warn-bg: #fffbeb;
+    --warn-border: #fde68a;
+    --warn-text: #92400e;
+    --shadow: 0 1px 3px rgba(15, 23, 42, 0.06), 0 1px 2px rgba(15, 23, 42, 0.04);
+    --radius: 10px;
+  }
+  [data-theme="dark"] {
+    --bg: #18181b;
+    --surface: #242429;
+    --surface-2: #2e2e36;
+    --border: #383842;
+    --text: #f4f4f5;
+    --text-muted: #a1a1aa;
+    --accent: #38bdf8;
+    --accent-2: #34d399;
+    --accent-hover: #0ea5e9;
+    --danger: #f87171;
+    --warn-bg: #3b2a14;
+    --warn-border: #78541e;
+    --warn-text: #fde68a;
+    --shadow: 0 2px 8px rgba(0, 0, 0, 0.32);
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    font-size: 14px;
+    line-height: 1.5;
+    padding-bottom: 84px;
+    user-select: none;
+  }
+  header {
+    position: sticky; top: 0; z-index: 20;
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    padding: 14px 24px;
+    display: flex; align-items: center; justify-content: space-between;
+  }
+  .brand { display: flex; align-items: center; gap: 12px; }
+  .brand svg { width: 34px; height: 34px; flex-shrink: 0; }
+  .brand-title { font-size: 17px; font-weight: 600; display: flex; align-items: center; gap: 8px; }
+  .badge {
+    font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px;
+    padding: 2px 8px; border-radius: 999px;
+    background: linear-gradient(135deg, #10b981, #0284c7); color: #fff;
+  }
+  .brand-sub { font-size: 12px; color: var(--text-muted); }
+  .header-actions { display: flex; align-items: center; gap: 10px; }
+  .icon-btn {
+    background: var(--surface-2); color: var(--text); border: 1px solid var(--border);
+    border-radius: 8px; padding: 6px 11px; font-size: 12.5px; cursor: pointer;
+    transition: all 0.15s;
+  }
+  .icon-btn:hover { border-color: var(--accent); }
+
+  .tabs {
+    display: flex; gap: 6px; padding: 14px 24px 0; max-width: 860px; margin: 0 auto;
+  }
+  .tab-btn {
+    background: transparent; color: var(--text-muted); border: none;
+    padding: 9px 16px; font-size: 14px; font-weight: 600; cursor: pointer;
+    border-bottom: 2.5px solid transparent; border-radius: 6px 6px 0 0;
+    transition: all 0.15s;
+  }
+  .tab-btn:hover { color: var(--text); background: var(--surface-2); }
+  .tab-btn.active { color: var(--accent); border-bottom-color: var(--accent); background: var(--surface); }
+
+  main { max-width: 860px; margin: 0 auto; padding: 16px 24px; }
+  .tab-panel { display: none; animation: fadeIn 0.16s ease; }
+  .tab-panel.active { display: block; }
+  @keyframes fadeIn { from { opacity: 0; transform: translateY(3px); } to { opacity: 1; transform: translateY(0); } }
+
+  .card {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: var(--radius); padding: 18px 20px; margin-bottom: 14px;
+    box-shadow: var(--shadow);
+  }
+  .card-title {
+    font-size: 14.5px; font-weight: 600; margin-bottom: 14px;
+    display: flex; align-items: center; gap: 8px;
+  }
+  .row {
+    display: flex; align-items: center; justify-content: space-between;
+    gap: 16px; padding: 10px 0; border-top: 1px solid var(--border);
+  }
+  .row:first-of-type { border-top: none; padding-top: 2px; }
+  .row-info { flex: 1; }
+  .row-label { font-weight: 500; font-size: 13.8px; }
+  .row-desc { font-size: 12px; color: var(--text-muted); margin-top: 2px; }
+  .row-ctrl { display: flex; align-items: center; gap: 10px; flex-shrink: 0; }
+
+  input[type="text"], input[type="number"], select {
+    background: var(--surface-2); color: var(--text); border: 1px solid var(--border);
+    border-radius: 7px; padding: 7px 11px; font-size: 13.5px; font-family: inherit;
+    outline: none; transition: border-color 0.15s;
+  }
+  input:focus, select:focus { border-color: var(--accent); }
+  input[type="range"] { width: 190px; accent-color: var(--accent); cursor: pointer; }
+  .val-pill {
+    min-width: 82px; text-align: center; font-size: 12.5px; font-weight: 600;
+    padding: 3px 9px; border-radius: 6px; background: var(--surface-2); border: 1px solid var(--border);
+  }
+
+  /* Win11 Toggle Switch */
+  .switch { position: relative; display: inline-block; width: 44px; height: 22px; }
+  .switch input { opacity: 0; width: 0; height: 0; }
+  .slider {
+    position: absolute; cursor: pointer; inset: 0; background: var(--surface-2);
+    border: 1.5px solid var(--text-muted); border-radius: 999px; transition: 0.18s;
+  }
+  .slider:before {
+    position: absolute; content: ""; height: 14px; width: 14px; left: 3px; top: 2.5px;
+    background: var(--text-muted); border-radius: 50%; transition: 0.18s;
+  }
+  .switch input:checked + .slider { background: var(--accent); border-color: var(--accent); }
+  .switch input:checked + .slider:before { transform: translateX(21px); background: #fff; }
+
+  .warn-box {
+    margin-top: 10px; padding: 10px 13px; border-radius: 8px;
+    background: var(--warn-bg); border: 1px solid var(--warn-border); color: var(--warn-text);
+    font-size: 12.5px; display: none;
+  }
+  .warn-box.visible { display: block; }
+  .dir-box {
+    margin-top: 10px; display: none; gap: 8px; align-items: center;
+  }
+  .dir-box.visible { display: flex; }
+  .dir-box input { flex: 1; }
+
+  /* Presets List */
+  .preset-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; }
+  .empty-state {
+    text-align: center; padding: 36px 20px; color: var(--text-muted);
+    border: 1.5px dashed var(--border); border-radius: var(--radius);
+  }
+  .preset-item {
+    display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    padding: 13px 16px; background: var(--surface-2); border: 1px solid var(--border);
+    border-radius: 9px; margin-bottom: 9px;
+  }
+  .preset-name { font-weight: 600; font-size: 14px; display: flex; align-items: center; gap: 8px; }
+  .tag {
+    font-size: 11px; font-weight: 600; padding: 2px 7px; border-radius: 5px;
+    background: var(--surface); border: 1px solid var(--border); color: var(--text-muted);
+  }
+  .preset-meta { font-size: 12px; color: var(--text-muted); margin-top: 3px; }
+  .preset-btns { display: flex; gap: 6px; }
+
+  .btn {
+    border: 1px solid var(--border); background: var(--surface-2); color: var(--text);
+    padding: 7px 14px; border-radius: 7px; font-size: 13.5px; font-weight: 500;
+    cursor: pointer; transition: all 0.15s;
+  }
+  .btn:hover { border-color: var(--accent); }
+  .btn-primary {
+    background: linear-gradient(135deg, #10b981, #0284c7); color: #fff; border: none; font-weight: 600;
+  }
+  .btn-primary:hover { filter: brightness(1.06); }
+  .btn-danger { color: var(--danger); }
+  .btn-danger:hover { border-color: var(--danger); background: rgba(239,68,68,0.08); }
+
+  /* Modal */
+  .modal-backdrop {
+    position: fixed; inset: 0; background: rgba(0, 0, 0, 0.5); z-index: 50;
+    display: none; align-items: center; justify-content: center; padding: 16px;
+  }
+  .modal-backdrop.open { display: flex; }
+  .modal {
+    background: var(--surface); border: 1px solid var(--border); border-radius: 12px;
+    width: 100%; max-width: 520px; padding: 20px 22px; box-shadow: 0 12px 32px rgba(0,0,0,0.28);
+  }
+  .modal h3 { font-size: 16px; margin-bottom: 14px; }
+  .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .form-group { display: flex; flex-direction: column; gap: 5px; margin-bottom: 10px; }
+  .form-group.full { grid-column: 1 / -1; }
+  .form-group label { font-size: 12.5px; font-weight: 600; color: var(--text-muted); }
+  .modal-footer { display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px; }
+
+  /* Sticky Bottom Bar */
+  footer {
+    position: fixed; bottom: 0; left: 0; right: 0; z-index: 30;
+    background: var(--surface); border-top: 1px solid var(--border);
+    padding: 12px 24px;
+  }
+  .footer-inner {
+    max-width: 860px; margin: 0 auto; display: flex; align-items: center; justify-content: space-between;
+  }
+  .toast-banner {
+    font-size: 13px; font-weight: 600; color: var(--accent-2); opacity: 0; transition: opacity 0.2s;
+  }
+  .toast-banner.show { opacity: 1; }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="brand">
+    <svg viewBox="0 0 128 128">
+      <defs>
+        <linearGradient id="kBg" x1="0%" y1="0%" x2="100%" y2="100%">
+          <stop offset="0%" stop-color="#10B981"/><stop offset="100%" stop-color="#0284C7"/>
+        </linearGradient>
+      </defs>
+      <rect x="8" y="8" width="112" height="112" rx="28" fill="url(#kBg)"/>
+      <path d="M 88 46 C 78 30, 44 28, 32 54 C 22 76, 38 100, 62 98 C 78 96, 86 82, 76 70 C 68 60, 52 64, 52 76 C 52 83, 59 86, 64 82" fill="none" stroke="#FFFFFF" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="M 76 42 L 104 48 C 108 49, 108 55, 103 57 L 84 62 C 76 64, 70 56, 72 48 Z" fill="#FFFFFF"/>
+      <circle cx="88" cy="50" r="4" fill="#0284C7"/>
+      <circle cx="89.5" cy="48.5" r="1.3" fill="#FFFFFF"/>
+      <path d="M 96 68 L 106 68 L 101 76 Z" fill="#A7F3D0" opacity="0.9"/>
+    </svg>
+    <div>
+      <div class="brand-title">Kameleo <span id="editionBadge" class="badge">LITE</span></div>
+      <div class="brand-sub">Cài đặt thông số mặc định & Preset Menu chuột phải</div>
+    </div>
+  </div>
+  <div class="header-actions">
+    <button class="icon-btn" id="themeBtn" type="button" title="Đổi giao diện Sáng / Tối">🌗 Giao diện</button>
+  </div>
+</header>
+
+<div class="tabs">
+  <button class="tab-btn active" data-tab="tab-general">⚙️ Cài đặt chung & Mặc định</button>
+  <button class="tab-btn" data-tab="tab-presets">✨ Preset tùy chỉnh (<span id="presetCount">0</span>)</button>
+</div>
+
+<main>
+  <!-- TAB 1: GENERAL SETTINGS -->
+  <section id="tab-general" class="tab-panel active">
+    <div class="card">
+      <div class="card-title">🎬 Video</div>
+      <div class="row">
+        <div class="row-info">
+          <div class="row-label">Chất lượng nén Video (CRF)</div>
+          <div class="row-desc">18 = Rất nét (dung lượng lớn) • 26 = Cân bằng khuyên dùng • 32 = Siêu nhẹ</div>
+        </div>
+        <div class="row-ctrl">
+          <input type="range" id="videoCRF" min="18" max="32" step="1" value="26">
+          <span class="val-pill" id="videoCRFLabel">CRF 26</span>
+        </div>
+      </div>
+      <div class="row">
+        <div class="row-info">
+          <div class="row-label">Độ phân giải tối đa</div>
+          <div class="row-desc">Tự động thu nhỏ nếu video vượt ngưỡng (không phóng to video nhỏ)</div>
+        </div>
+        <div class="row-ctrl">
+          <select id="videoMaxRes">
+            <option value="original">Giữ nguyên gốc</option>
+            <option value="1080">Tối đa 1080p (Full HD)</option>
+            <option value="720">Tối đa 720p (HD)</option>
+          </select>
+        </div>
+      </div>
+      <div class="row">
+        <div class="row-info">
+          <div class="row-label">Tốc độ xử lý mã hóa</div>
+          <div class="row-desc">Medium nén kỹ hơn giúp tệp nhẹ hơn một chút; Fast chuyển đổi nhanh hơn</div>
+        </div>
+        <div class="row-ctrl">
+          <select id="videoSpeed">
+            <option value="fast">Nhanh (fast)</option>
+            <option value="medium">Cân bằng kỹ (medium)</option>
+          </select>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">🎵 Âm thanh</div>
+      <div class="row">
+        <div class="row-info">
+          <div class="row-label">Bitrate MP3 / AAC mặc định</div>
+          <div class="row-desc">Áp dụng khi chuyển đổi nhạc hoặc tách nhạc từ video</div>
+        </div>
+        <div class="row-ctrl">
+          <select id="audioMP3Bitrate">
+            <option value="128">128 kbps (Tiết kiệm)</option>
+            <option value="192">192 kbps (Tiêu chuẩn)</option>
+            <option value="320">320 kbps (Chất lượng cao nhất)</option>
+          </select>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">🖼️ Hình ảnh</div>
+      <div class="row">
+        <div class="row-info">
+          <div class="row-label">Chất lượng ảnh JPG / WebP</div>
+          <div class="row-desc">Mặc định 82% giữ độ sắc nét rất tốt với dung lượng gọn nhẹ</div>
+        </div>
+        <div class="row-ctrl">
+          <input type="range" id="imageQuality" min="50" max="100" step="1" value="82">
+          <span class="val-pill" id="imageQualityLabel">82%</span>
+        </div>
+      </div>
+      <div class="row">
+        <div class="row-info">
+          <div class="row-label">Giới hạn chiều rộng tối đa (px)</div>
+          <div class="row-desc">Để trống hoặc 0 để giữ nguyên độ phân giải gốc (ví dụ nhập 1920)</div>
+        </div>
+        <div class="row-ctrl">
+          <input type="number" id="imageMaxWidth" min="0" max="16384" placeholder="Giữ nguyên" style="width: 135px;">
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">📂 Hành vi đầu ra & Hệ thống</div>
+      <div class="row" style="flex-wrap: wrap;">
+        <div class="row-info">
+          <div class="row-label">Nơi lưu tệp sau khi chuyển đổi</div>
+          <div class="row-desc">Lưu ngay cạnh tệp gốc hoặc gom toàn bộ về một thư mục cố định</div>
+        </div>
+        <div class="row-ctrl">
+          <select id="outputDirMode">
+            <option value="same">Cùng thư mục tệp gốc</option>
+            <option value="custom">Thư mục cố định...</option>
+          </select>
+        </div>
+        <div id="customDirBox" class="dir-box full" style="width: 100%;">
+          <input type="text" id="customOutputDir" placeholder="Ví dụ: D:\Kameleo_Output">
+          <button class="btn" type="button" id="browseDirBtn">Chọn thư mục...</button>
+        </div>
+      </div>
+
+      <div class="row" style="flex-wrap: wrap;">
+        <div class="row-info">
+          <div class="row-label">Tự động xóa tệp gốc sau khi chuyển đổi thành công</div>
+          <div class="row-desc">Chuyển tệp gốc vào Thùng rác Windows sau khi tệp đích xuất ra an toàn</div>
+        </div>
+        <div class="row-ctrl">
+          <label class="switch">
+            <input type="checkbox" id="deleteOriginal">
+            <span class="slider"></span>
+          </label>
+        </div>
+        <div id="deleteWarnBox" class="warn-box" style="width: 100%;">
+          ⚠️ <strong>Lưu ý an toàn:</strong> Khi bật tùy chọn này, tệp gốc sẽ được đưa vào <strong>Thùng rác Windows (Recycle Bin)</strong> sau khi chuyển đổi thành công. Kameleo tự động giữ lại tệp gốc đối với các lệnh trích xuất phụ (như Tạo phụ đề SRT/TXT hoặc Tách ảnh bìa video).
+        </div>
+      </div>
+
+      <div class="row">
+        <div class="row-info">
+          <div class="row-label">Khởi động cùng Windows</div>
+          <div class="row-desc">Chạy biểu tượng Kameleo siêu nhẹ ở khay hệ thống ngay khi mở máy</div>
+        </div>
+        <div class="row-ctrl">
+          <label class="switch">
+            <input type="checkbox" id="autoStart">
+            <span class="slider"></span>
+          </label>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- TAB 2: CUSTOM PRESETS -->
+  <section id="tab-presets" class="tab-panel">
+    <div class="card">
+      <div class="preset-top">
+        <div>
+          <div class="card-title" style="margin-bottom: 2px;">✨ Danh sách Preset tùy chỉnh</div>
+          <div class="row-desc">Mỗi Preset sẽ tự động tạo thành một nút riêng trên Menu chuột phải của nhóm tệp tương ứng.</div>
+        </div>
+        <button class="btn btn-primary" type="button" id="addPresetBtn">+ Thêm Preset mới</button>
+      </div>
+      <div id="presetList"></div>
+    </div>
+  </section>
+</main>
+
+<!-- PRESET MODAL -->
+<div class="modal-backdrop" id="presetModal">
+  <div class="modal">
+    <h3 id="modalTitle">Thêm Preset tùy chỉnh</h3>
+    <div class="form-grid">
+      <div class="form-group full">
+        <label>Tên hiển thị trên Menu chuột phải *</label>
+        <input type="text" id="pName" maxlength="64" placeholder="VD: Video gửi Zalo 720p, Ảnh đăng web 1080px WebP">
+      </div>
+      <div class="form-group">
+        <label>Nhóm tệp áp dụng</label>
+        <select id="pCategory">
+          <option value="video">🎬 Video</option>
+          <option value="image">🖼️ Hình ảnh</option>
+          <option value="audio">🎵 Âm thanh</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label>Định dạng đầu ra</label>
+        <select id="pFormat"></select>
+      </div>
+
+      <!-- Video specific -->
+      <div class="form-group p-field p-video">
+        <label>Chất lượng nén CRF (18–32)</label>
+        <input type="number" id="pVideoCRF" min="18" max="32" value="28">
+      </div>
+      <div class="form-group p-field p-video">
+        <label>Tốc độ xử lý</label>
+        <select id="pVideoSpeed">
+          <option value="fast">Nhanh (fast)</option>
+          <option value="medium">Nén kỹ (medium)</option>
+        </select>
+      </div>
+
+      <!-- Audio & Video bitrate -->
+      <div class="form-group p-field p-audio p-video">
+        <label>Bitrate âm thanh</label>
+        <select id="pAudioBitrate">
+          <option value="64">64 kbps</option>
+          <option value="128" selected>128 kbps</option>
+          <option value="192">192 kbps</option>
+          <option value="256">256 kbps</option>
+          <option value="320">320 kbps</option>
+        </select>
+      </div>
+
+      <!-- Image quality -->
+      <div class="form-group p-field p-image">
+        <label>Chất lượng ảnh (50%–100%)</label>
+        <input type="number" id="pImageQuality" min="50" max="100" value="82">
+      </div>
+
+      <!-- Resize & Rotate (Video + Image) -->
+      <div class="form-group p-field p-video p-image">
+        <label>Giới hạn chiều rộng (px, trống = gốc)</label>
+        <input type="number" id="pMaxWidth" min="0" max="16384" placeholder="VD: 1280 hoặc 1080">
+      </div>
+      <div class="form-group p-field p-video p-image">
+        <label>Xoay khung hình</label>
+        <select id="pRotate">
+          <option value="0">Không xoay</option>
+          <option value="90">Xoay phải 90°</option>
+          <option value="180">Xoay 180°</option>
+          <option value="270">Xoay trái 90° (270°)</option>
+        </select>
+      </div>
+
+      <div class="form-group full p-field p-video" style="flex-direction: row; align-items: center; justify-content: space-between; margin-top: 4px;">
+        <label style="color: var(--text);">Tắt tiếng video (Xóa kênh âm thanh - Mute)</label>
+        <label class="switch">
+          <input type="checkbox" id="pMuteVideo">
+          <span class="slider"></span>
+        </label>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn" type="button" id="cancelModalBtn">Hủy</button>
+      <button class="btn btn-primary" type="button" id="savePresetModalBtn">Xác nhận Preset</button>
+    </div>
+  </div>
+</div>
+
+<footer>
+  <div class="footer-inner">
+    <button class="btn" type="button" id="resetDefaultBtn">Khôi phục mặc định</button>
+    <span class="toast-banner" id="statusToast">✓ Đã lưu & cập nhật Menu chuột phải!</span>
+    <button class="btn btn-primary" type="button" id="saveAllBtn">Lưu & Áp dụng</button>
+  </div>
+</footer>
+
+<script>
+(() => {
+  const params = new URLSearchParams(location.search);
+  const token = params.get('token') || '';
+  let state = {
+    is_pro: false,
+    edition: 'lite',
+    autostart: false,
+    config: { defaults: {}, presets: [] }
+  };
+  let editingIdx = -1;
+
+  // Theme initialization (auto-detect Windows 11 dark/light mode)
+  const prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+  let currentTheme = localStorage.getItem('kameleo_theme') || (prefersDark ? 'dark' : 'light');
+  document.documentElement.setAttribute('data-theme', currentTheme);
+  document.getElementById('themeBtn').addEventListener('click', () => {
+    currentTheme = currentTheme === 'dark' ? 'light' : 'dark';
+    document.documentElement.setAttribute('data-theme', currentTheme);
+    localStorage.setItem('kameleo_theme', currentTheme);
+  });
+
+  // Tabs switching
+  document.querySelectorAll('.tab-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+      document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+      btn.classList.add('active');
+      document.getElementById(btn.dataset.tab).classList.add('active');
+    });
+  });
+
+  const formatsByCat = {
+    lite: {
+      video: ['mp4', 'gif', 'mp3', 'wav'],
+      audio: ['mp3', 'wav', 'm4a', 'flac', 'ogg'],
+      image: ['jpg', 'png', 'webp', 'bmp', 'ico', 'pdf']
+    },
+    pro: {
+      video: ['mp4', 'mkv', 'webm', 'mov', 'avi', 'gif', 'mp3', 'wav', 'm4a', 'flac', 'opus'],
+      audio: ['mp3', 'wav', 'm4a', 'flac', 'ogg', 'aac', 'opus', 'm4r'],
+      image: ['jpg', 'png', 'webp', 'avif', 'ico', 'tiff', 'bmp', 'tga', 'gif', 'pdf']
+    }
+  };
+
+  async function api(path, method = 'GET', body = null) {
+    const opts = { method, headers: { 'X-Kameleo-Token': token } };
+    if (body !== null) {
+      opts.headers['Content-Type'] = 'application/json';
+      opts.body = JSON.stringify(body);
+    }
+    const res = await fetch(path, opts);
+    if (!res.ok) throw new Error(await res.text());
+    return res.json();
+  }
+
+  function updateCRFLabel() {
+    const v = parseInt(document.getElementById('videoCRF').value, 10);
+    let hint = 'Cân bằng';
+    if (v <= 20) hint = 'Rất nét';
+    else if (v <= 24) hint = 'Nét cao';
+    else if (v >= 30) hint = 'Siêu nhẹ';
+    else if (v >= 28) hint = 'Nhẹ';
+    document.getElementById('videoCRFLabel').textContent = `CRF ${v} (${hint})`;
+  }
+
+  function updateQualityLabel() {
+    document.getElementById('imageQualityLabel').textContent = `${document.getElementById('imageQuality').value}%`;
+  }
+
+  function syncConditionalBoxes() {
+    const isCustomDir = document.getElementById('outputDirMode').value === 'custom';
+    document.getElementById('customDirBox').classList.toggle('visible', isCustomDir);
+    const delOn = document.getElementById('deleteOriginal').checked;
+    document.getElementById('deleteWarnBox').classList.toggle('visible', delOn);
+  }
+
+  document.getElementById('videoCRF').addEventListener('input', updateCRFLabel);
+  document.getElementById('imageQuality').addEventListener('input', updateQualityLabel);
+  document.getElementById('outputDirMode').addEventListener('change', syncConditionalBoxes);
+  document.getElementById('deleteOriginal').addEventListener('change', (e) => {
+    if (e.target.checked) {
+      const ok = confirm('Bật "Tự động xóa tệp gốc"?\n\nSau khi chuyển đổi thành công, tệp gốc sẽ được đưa vào Thùng rác Windows (Recycle Bin). Bạn có chắc chắn muốn bật?');
+      if (!ok) e.target.checked = false;
+    }
+    syncConditionalBoxes();
+  });
+
+  document.getElementById('browseDirBtn').addEventListener('click', async () => {
+    try {
+      const r = await api('/api/pick-folder', 'POST', {});
+      if (r.folder) document.getElementById('customOutputDir').value = r.folder;
+    } catch (e) { console.error(e); }
+  });
+
+  function renderFormFromState() {
+    const d = state.config.defaults;
+    document.getElementById('editionBadge').textContent = state.is_pro ? 'PRO' : 'LITE';
+    document.getElementById('videoCRF').value = d.video_crf || 26;
+    document.getElementById('videoMaxRes').value = d.video_max_res || 'original';
+    document.getElementById('videoSpeed').value = d.video_speed || 'fast';
+    document.getElementById('audioMP3Bitrate').value = String(d.audio_mp3_bitrate || 192);
+    document.getElementById('imageQuality').value = d.image_quality || 82;
+    document.getElementById('imageMaxWidth').value = d.image_max_width > 0 ? d.image_max_width : '';
+    document.getElementById('outputDirMode').value = d.output_dir_mode || 'same';
+    document.getElementById('customOutputDir').value = d.custom_output_dir || '';
+    document.getElementById('deleteOriginal').checked = !!d.delete_original;
+    document.getElementById('autoStart').checked = !!state.autostart;
+    updateCRFLabel();
+    updateQualityLabel();
+    syncConditionalBoxes();
+    renderPresets();
+  }
+
+  function summarizePreset(p) {
+    const parts = [`Đầu ra: .${p.format.toUpperCase()}`];
+    if (p.category === 'video') {
+      if (p.format !== 'gif' && p.format !== 'mp3' && p.format !== 'wav') parts.push(`CRF ${p.video_crf || 26} (${p.video_speed || 'fast'})`);
+      if (p.max_width > 0) parts.push(`Rộng tối đa ${p.max_width}px`);
+      if (p.rotate > 0) parts.push(`Xoay ${p.rotate}°`);
+      if (p.mute_video) parts.push('Tắt tiếng');
+      else if (p.audio_bitrate > 0 && p.format !== 'gif') parts.push(`Audio ${p.audio_bitrate}kbps`);
+    } else if (p.category === 'audio') {
+      if (p.format !== 'wav' && p.format !== 'flac') parts.push(`${p.audio_bitrate || 192} kbps`);
+    } else if (p.category === 'image') {
+      if (['jpg', 'webp', 'avif'].includes(p.format)) parts.push(`Chất lượng ${p.image_quality || 82}%`);
+      if (p.max_width > 0) parts.push(`Rộng tối đa ${p.max_width}px`);
+      if (p.rotate > 0) parts.push(`Xoay ${p.rotate}°`);
+    }
+    return parts.join(' • ');
+  }
+
+  const catLabels = { video: '🎬 Video', image: '🖼️ Hình ảnh', audio: '🎵 Âm thanh' };
+
+  function renderPresets() {
+    const list = state.config.presets || [];
+    document.getElementById('presetCount').textContent = list.length;
+    const container = document.getElementById('presetList');
+    if (list.length === 0) {
+      container.innerHTML = `<div class="empty-state">Chưa có Preset tùy chỉnh nào.<br><span style="font-size:12.5px;">Bấm <strong>"+ Thêm Preset mới"</strong> để tạo nút chuyển đổi chuyên biệt ngay trên Menu chuột phải.</span></div>`;
+      return;
+    }
+    container.innerHTML = '';
+    list.forEach((p, idx) => {
+      const div = document.createElement('div');
+      div.className = 'preset-item';
+      div.innerHTML = `
+        <div>
+          <div class="preset-name"><span>${escapeHTML(p.name)}</span><span class="tag">${catLabels[p.category] || p.category}</span></div>
+          <div class="preset-meta">${escapeHTML(summarizePreset(p))}</div>
+        </div>
+        <div class="preset-btns">
+          <button class="btn" type="button" data-edit="${idx}">Sửa</button>
+          <button class="btn btn-danger" type="button" data-del="${idx}">Xóa</button>
+        </div>
+      `;
+      container.appendChild(div);
+    });
+
+    container.querySelectorAll('[data-edit]').forEach(b => {
+      b.addEventListener('click', () => openPresetModal(parseInt(b.dataset.edit, 10)));
+    });
+    container.querySelectorAll('[data-del]').forEach(b => {
+      b.addEventListener('click', () => {
+        const idx = parseInt(b.dataset.del, 10);
+        state.config.presets.splice(idx, 1);
+        renderPresets();
+      });
+    });
+  }
+
+  function escapeHTML(s) {
+    return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  }
+
+  function syncModalFields() {
+    const cat = document.getElementById('pCategory').value;
+    const pool = (state.is_pro ? formatsByCat.pro : formatsByCat.lite)[cat] || [];
+    const fmtSel = document.getElementById('pFormat');
+    const prev = fmtSel.value;
+    fmtSel.innerHTML = pool.map(f => `<option value="${f}">.${f.toUpperCase()}</option>`).join('');
+    if (pool.includes(prev)) fmtSel.value = prev;
+
+    document.querySelectorAll('.p-field').forEach(el => {
+      el.style.display = el.classList.contains('p-' + cat) ? 'flex' : 'none';
+    });
+  }
+
+  document.getElementById('pCategory').addEventListener('change', syncModalFields);
+
+  function openPresetModal(idx = -1) {
+    editingIdx = idx;
+    document.getElementById('modalTitle').textContent = idx >= 0 ? 'Chỉnh sửa Preset' : 'Thêm Preset tùy chỉnh';
+    const p = idx >= 0 ? state.config.presets[idx] : {
+      name: '', category: 'video', format: 'mp4',
+      video_crf: 28, video_speed: 'fast', audio_bitrate: 128,
+      image_quality: 82, max_width: 0, rotate: 0, mute_video: false
+    };
+    document.getElementById('pName').value = p.name || '';
+    document.getElementById('pCategory').value = p.category || 'video';
+    syncModalFields();
+    document.getElementById('pFormat').value = p.format || 'mp4';
+    document.getElementById('pVideoCRF').value = p.video_crf || 28;
+    document.getElementById('pVideoSpeed').value = p.video_speed || 'fast';
+    document.getElementById('pAudioBitrate').value = String(p.audio_bitrate || 128);
+    document.getElementById('pImageQuality').value = p.image_quality || 82;
+    document.getElementById('pMaxWidth').value = p.max_width > 0 ? p.max_width : '';
+    document.getElementById('pRotate').value = String(p.rotate || 0);
+    document.getElementById('pMuteVideo').checked = !!p.mute_video;
+    document.getElementById('presetModal').classList.add('open');
+    document.getElementById('pName').focus();
+  }
+
+  document.getElementById('addPresetBtn').addEventListener('click', () => openPresetModal(-1));
+  document.getElementById('cancelModalBtn').addEventListener('click', () => {
+    document.getElementById('presetModal').classList.remove('open');
+  });
+
+  document.getElementById('savePresetModalBtn').addEventListener('click', () => {
+    const name = document.getElementById('pName').value.trim();
+    if (!name) {
+      alert('Vui lòng nhập tên hiển thị của Preset trên Menu chuột phải!');
+      return;
+    }
+    const item = {
+      id: editingIdx >= 0 ? state.config.presets[editingIdx].id : ('preset_' + Date.now()),
+      name,
+      category: document.getElementById('pCategory').value,
+      format: document.getElementById('pFormat').value,
+      video_crf: parseInt(document.getElementById('pVideoCRF').value, 10) || 26,
+      video_speed: document.getElementById('pVideoSpeed').value,
+      audio_bitrate: parseInt(document.getElementById('pAudioBitrate').value, 10) || 128,
+      image_quality: parseInt(document.getElementById('pImageQuality').value, 10) || 82,
+      max_width: parseInt(document.getElementById('pMaxWidth').value, 10) || 0,
+      rotate: parseInt(document.getElementById('pRotate').value, 10) || 0,
+      mute_video: document.getElementById('pMuteVideo').checked
+    };
+    if (editingIdx >= 0) state.config.presets[editingIdx] = item;
+    else state.config.presets.push(item);
+
+    document.getElementById('presetModal').classList.remove('open');
+    renderPresets();
+  });
+
+  function collectStateFromForm() {
+    return {
+      autostart: document.getElementById('autoStart').checked,
+      config: {
+        defaults: {
+          video_crf: parseInt(document.getElementById('videoCRF').value, 10) || 26,
+          video_max_res: document.getElementById('videoMaxRes').value,
+          video_speed: document.getElementById('videoSpeed').value,
+          audio_mp3_bitrate: parseInt(document.getElementById('audioMP3Bitrate').value, 10) || 192,
+          image_quality: parseInt(document.getElementById('imageQuality').value, 10) || 82,
+          image_max_width: parseInt(document.getElementById('imageMaxWidth').value, 10) || 0,
+          output_dir_mode: document.getElementById('outputDirMode').value,
+          custom_output_dir: document.getElementById('customOutputDir').value.trim(),
+          delete_original: document.getElementById('deleteOriginal').checked
+        },
+        presets: state.config.presets || []
+      }
+    };
+  }
+
+  function showBanner(msg) {
+    const el = document.getElementById('statusToast');
+    el.textContent = msg;
+    el.classList.add('show');
+    setTimeout(() => el.classList.remove('show'), 3200);
+  }
+
+  document.getElementById('saveAllBtn').addEventListener('click', async () => {
+    const payload = collectStateFromForm();
+    if (payload.config.defaults.output_dir_mode === 'custom' && !payload.config.defaults.custom_output_dir) {
+      alert('Vui lòng chọn hoặc nhập đường dẫn Thư mục cố định!');
+      return;
+    }
+    const btn = document.getElementById('saveAllBtn');
+    btn.disabled = true;
+    btn.textContent = 'Đang lưu & cập nhật Menu...';
+    try {
+      const res = await api('/api/save', 'POST', payload);
+      state.config = res.config;
+      state.autostart = res.autostart;
+      renderFormFromState();
+      showBanner('✓ Đã lưu cấu hình & cập nhật Menu chuột phải!');
+    } catch (err) {
+      alert('Lỗi khi lưu cấu hình: ' + err.message);
+    } finally {
+      btn.disabled = false;
+      btn.textContent = 'Lưu & Áp dụng';
+    }
+  });
+
+  document.getElementById('resetDefaultBtn').addEventListener('click', () => {
+    if (!confirm('Khôi phục toàn bộ thông số ở Tab 1 về mặc định ban đầu? (Các Preset tùy chỉnh ở Tab 2 vẫn được giữ nguyên)')) return;
+    state.config.defaults = {
+      video_crf: 26, video_max_res: 'original', video_speed: 'fast',
+      audio_mp3_bitrate: 192, image_quality: 82, image_max_width: 0,
+      output_dir_mode: 'same', custom_output_dir: '', delete_original: false
+    };
+    renderFormFromState();
+    showBanner('Đã nạp thông số mặc định — bấm "Lưu & Áp dụng" để ghi nhận.');
+  });
+
+  // Load initial state & start lightweight heartbeat so Go server frees RAM on window close
+  api('/api/state').then(data => {
+    state = data;
+    renderFormFromState();
+  });
+
+  setInterval(() => {
+    fetch('/api/heartbeat', { method: 'POST', headers: { 'X-Kameleo-Token': token } }).catch(() => {});
+  }, 4000);
+
+  window.addEventListener('pagehide', () => {
+    if (navigator.sendBeacon) {
+      navigator.sendBeacon('/api/close?token=' + encodeURIComponent(token), '');
+    }
+  });
+})();
+</script>
+</body>
+</html>

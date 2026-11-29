@@ -17,6 +17,7 @@ import (
 	"github.com/Microsoft/go-winio"
 	"golang.org/x/sys/windows"
 
+	"kameleo/internal/config"
 	"kameleo/internal/converter"
 	"kameleo/internal/formats"
 	"kameleo/internal/logger"
@@ -25,8 +26,9 @@ import (
 )
 
 type JobRequest struct {
-	Input string `json:"input"`
-	To    string `json:"to"`
+	Input  string `json:"input"`
+	To     string `json:"to"`
+	Preset string `json:"preset,omitempty"`
 }
 
 type jobOutcome struct {
@@ -65,14 +67,15 @@ func mutexNameForUser() string {
 
 // SubmitOrCoordinate coalesces multiple simultaneous Explorer right-click invocations into a single
 // transient worker pool, shows 1 summary Toast Notification when finished, and exits to free 100% RAM.
-func SubmitOrCoordinate(exePath, iconPngPath, inputPath, rawTo string) error {
+func SubmitOrCoordinate(exePath, iconPngPath, inputPath, rawTo, presetName string) error {
 	absIn, err := filepath.Abs(inputPath)
 	if err != nil {
 		absIn = inputPath
 	}
 	req := JobRequest{
-		Input: absIn,
-		To:    formats.NormalizeTarget(rawTo),
+		Input:  absIn,
+		To:     formats.NormalizeTarget(rawTo),
+		Preset: strings.TrimSpace(presetName),
 	}
 
 	pipeName := pipeNameForUser()
@@ -178,6 +181,7 @@ func runCoordinatorLoop(listener net.Listener, iconPngPath string, initialReq Jo
 	}
 	mediaSem := make(chan struct{}, mediaWorkers)
 	officeSem := make(chan struct{}, 1)
+	whisperSem := make(chan struct{}, 1)
 
 	var (
 		wg          sync.WaitGroup
@@ -217,6 +221,13 @@ func runCoordinatorLoop(listener net.Listener, iconPngPath string, initialReq Jo
 			defer cancel()
 
 			out, err := converter.ConvertMergeImagesToPDF(ctx, paths)
+			if err == nil && config.Load().Defaults.DeleteOriginal {
+				for _, srcP := range paths {
+					if converter.ShouldAutoDeleteOriginal(srcP, out, "pdf") {
+						_ = converter.MoveToRecycleBin(srcP)
+					}
+				}
+			}
 			recordOutcome(jobOutcome{
 				input:   paths[0],
 				outPath: out,
@@ -243,7 +254,14 @@ func runCoordinatorLoop(listener net.Listener, iconPngPath string, initialReq Jo
 		go func(job JobRequest) {
 			defer wg.Done()
 			spec, ok := formats.LookupExt(job.Input)
-			if ok && spec.Category == formats.CatDocument {
+			isWhisperJob := ok && (spec.Category == formats.CatVideo || spec.Category == formats.CatAudio) && (job.To == "srt" || job.To == "txt")
+
+			jobTimeout := 30 * time.Minute
+			if isWhisperJob {
+				whisperSem <- struct{}{}
+				defer func() { <-whisperSem }()
+				jobTimeout = 2 * time.Hour
+			} else if ok && (formats.IsDocumentCategory(spec.Category) || (spec.Category == formats.CatPDF && job.To == "docx")) {
 				officeSem <- struct{}{}
 				defer func() { <-officeSem }()
 			} else {
@@ -251,10 +269,23 @@ func runCoordinatorLoop(listener net.Listener, iconPngPath string, initialReq Jo
 				defer func() { <-mediaSem }()
 			}
 
-			ctx, cancel := context.WithTimeout(context.Background(), 30*time.Minute)
+			ctx, cancel := context.WithTimeout(context.Background(), jobTimeout)
 			defer cancel()
 
-			out, err := converter.ConvertSingle(ctx, job.Input, job.To)
+			var out string
+			var err error
+			effectiveTarget := job.To
+			if job.Preset != "" {
+				out, err = converter.ConvertWithPreset(ctx, job.Input, job.Preset)
+				effectiveTarget = "preset"
+			} else {
+				out, err = converter.ConvertSingle(ctx, job.Input, job.To)
+			}
+			if err == nil && config.Load().Defaults.DeleteOriginal && converter.ShouldAutoDeleteOriginal(job.Input, out, effectiveTarget) {
+				if st, statErr := os.Stat(out); statErr == nil && (st.IsDir() || st.Size() > 0) {
+					_ = converter.MoveToRecycleBin(job.Input)
+				}
+			}
 			recordOutcome(jobOutcome{
 				input:   job.Input,
 				outPath: out,
@@ -325,7 +356,20 @@ func runCoordinatorLoop(listener net.Listener, iconPngPath string, initialReq Jo
 func runStandaloneFallback(iconPngPath string, req JobRequest) {
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Minute)
 	defer cancel()
-	out, err := converter.ConvertSingle(ctx, req.Input, req.To)
+	var out string
+	var err error
+	effectiveTarget := req.To
+	if req.Preset != "" {
+		out, err = converter.ConvertWithPreset(ctx, req.Input, req.Preset)
+		effectiveTarget = "preset"
+	} else {
+		out, err = converter.ConvertSingle(ctx, req.Input, req.To)
+	}
+	if err == nil && config.Load().Defaults.DeleteOriginal && converter.ShouldAutoDeleteOriginal(req.Input, out, effectiveTarget) {
+		if st, statErr := os.Stat(out); statErr == nil && (st.IsDir() || st.Size() > 0) {
+			_ = converter.MoveToRecycleBin(req.Input)
+		}
+	}
 	sendBatchSummaryToast(iconPngPath, []jobOutcome{{
 		input:   req.Input,
 		outPath: out,
